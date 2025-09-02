@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Μπερδεμένες Λέξεις</title>
+  <style>
+    :root{
+      --bg:#f6f6f6;--fg:#111;--muted:#666;--card:#fff;--border:#e5e5e5;
+      --accent:#2563eb;--ok:#16a34a;--warn:#b45309;--bad:#dc2626
+    }
+    .dark{
+      --bg:#0f0f10;--fg:#f5f5f5;--muted:#aaa;--card:#151517;--border:#2a2a2d;
+      --accent:#3b82f6;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,sans-serif}
+    .wrap{max-width:900px;margin:0 auto;padding:16px}
+    header{position:sticky;top:0;background:rgba(0,0,0,.04);backdrop-filter:saturate(1.2) blur(6px);border-bottom:1px solid var(--border);z-index:10}
+    h1{margin:0;font-size:22px}
+    .row{display:flex;gap:8px;align-items:center}
+    .space{justify-content:space-between}
+    button{cursor:pointer;border:1px solid var(--border);background:var(--card);color:var(--fg);padding:10px 14px;border-radius:12px}
+    button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+    button.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
+    button.warn{background:var(--warn);color:#000;border-color:var(--warn)}
+    button:disabled{opacity:.6;cursor:not-allowed}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px}
+    .grid{display:grid;gap:12px}
+    @media(min-width:700px){ .grid-3{grid-template-columns:repeat(3,1fr)} }
+    .hud{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    @media(min-width:700px){ .hud{grid-template-columns:repeat(4,1fr)} }
+    .tile{padding:10px 12px;border:1px solid var(--border);border-radius:12px;display:flex;justify-content:space-between;align-items:center}
+    .tiles{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;user-select:none}
+
+    /* Πλακίδια γραμμάτων */
+    .letter{
+      display:inline-block;padding:10px 14px;border-radius:12px;
+      background:#ededed;border:1px solid var(--border);
+      font-weight:700;font-size:28px;color:#111;
+    }
+    .letter.sel{ outline:3px solid rgba(37,99,235,.5) }
+    .letter.dragging{ opacity:.6; transform:scale(.98) }
+    .letter.over{ outline:3px dashed rgba(37,99,235,.45) }
+    /* Ghost γράμμα (από πληκτρολόγηση) */
+    .letter.ghost{ opacity:.85; border-style:dotted; }
+    /* dark theme */
+    .dark .letter{ background:#1e1f22;border-color:#2a2a2d;color:#f5f5f5 }
+
+    /* Ζώνες */
+    .zone{border:1px dashed var(--border);border-radius:14px;padding:10px;min-height:64px;background:var(--card)}
+    .zone.active{outline:3px dashed rgba(37,99,235,.5)}
+    .dark .zone{background:#141417;border-color:#2a2a2d}
+
+    /* Slots απάντησης */
+    .slots{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+    .slot{
+      width:60px; height:54px; border:2px dashed var(--border); border-radius:12px;
+      display:flex; align-items:center; justify-content:center; background:var(--card);
+      position:relative;
+    }
+    .slot.empty::after{
+      content:\"\"; width:20px; height:4px; background:var(--border); border-radius:2px; opacity:.7;
+      position:absolute; bottom:10px;
+    }
+    .slot.active{ outline:3px dashed rgba(37,99,235,.45) }
+    .dark .slot{ background:#141417; border-color:#2a2a2d }
+    .dark .slot.empty::after{ background:#2a2a2d }
+
+    input[type=text]{width:100%;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--fg);outline:none}
+    input[type=text]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.3)}
+    input[type=range]{width:100%}
+    .muted{color:var(--muted);font-size:14px}
+    .center{text-align:center}
+    .shake{animation:shake .35s}
+    @keyframes shake{10%,90%{transform:translateX(-1px)}20%,80%{transform:translateX(2px)}30%,50%,70%{transform:translateX(-4px)}40%,60%{transform:translateX(4px)}}
+    .time-low{border-color:var(--warn)!important;color:var(--warn)!important}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap row space" style="padding:10px 0">
+      <h1>Μπερδεμένες Λέξεις</h1>
+      <div class="row">
+        <button id="themeBtn" aria-label="Εναλλαγή θέματος">Φωτεινό ☀️</button>
+        <button id="startBtn" class="primary">Έναρξη</button>
+        <button id="stopBtn" class="danger" style="display:none">Τέλος</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="settings" class="grid grid-3">
+      <div class="card">
+        <p class="muted" style="margin:0 0 8px">Μήκος λέξεων</p>
+        <div class="row" style="flex-wrap:wrap">
+          <button data-length="short">Μικρές</button>
+          <button data-length="long">Μεγάλες</button>
+          <button data-length="mixed" class="primary" id="lenMixed">Μικτές</button>
+        </div>
+      </div>
+      <div class="card">
+        <p class="muted" style="margin:0 0 8px">Χρόνος ανά γύρο</p>
+        <div class="row" style="flex-wrap:wrap">
+          <button data-time="20">20s</button>
+          <button data-time="45" class="primary" id="time45">45s</button>
+          <button data-time="90">90s</button>
+        </div>
+      </div>
+      <div class="card">
+        <p class="muted" style="margin:0 0 8px">Γύροι παιχνιδιού</p>
+        <div class="row">
+          <input id="rounds" type="range" min="5" max="20" step="1" value="10" />
+          <span id="roundsVal" class="muted" style="width:36px;text-align:right">10</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="hud" style="margin:12px 0">
+      <div class="tile"><span>Γύρος</span><strong><span id="round">0</span>/<span id="roundMax">10</span></strong></div>
+      <div class="tile"><span>Σκορ</span><strong id="score">0</strong></div>
+      <div class="tile"><span>Καλύτερο</span><strong id="best">0</strong></div>
+      <div id="timeBox" class="tile"><span>Χρόνος</span><strong><span id="time">45</span>s</strong></div>
+    </section>
+
+    <section class="card" id="gameArea">
+      <div id="idleMsg" class="center">
+        <p style="margin:8px 0 4px">Ρύθμισε τις επιλογές και πάτα <b>Έναρξη</b> για να ξεκινήσεις!</p>
+        <p class="muted">Mobile-friendly • Light/Dark • Drag & Drop • Timer • Best score</p>
+      </div>
+
+      <div id="playUI" style="display:none">
+        <!-- Pool γραμμάτων (πάνω) -->
+        <div class="zone tiles" id="poolZone"></div>
+
+        <!-- Υπόδειξη -->
+        <div id="hintText" class="center muted" style="min-height:20px;margin:8px 0 8px"></div>
+
+        <!-- Slots απάντησης (κάτω) -->
+        <div class="slots" id="slots"></div>
+
+        <!-- Input + actions -->
+        <div class="row" style="gap:8px;margin:10px 0">
+          <input id="answer" type="text" placeholder="Γράψε τη λέξη… ή σύρε γράμματα στα κουτάκια" inputmode="text" />
+          <button id="checkBtn" class="primary">Έλεγχος</button>
+        </div>
+
+        <div class="row space" style="flex-wrap:wrap;gap:8px">
+          <div class="row" style="gap:8px">
+            <button id="reshuffleBtn">Ανακάτεμα</button>
+            <button id="hintBtn" class="warn">Υπόδειξη</button>
+            <button id="clearAnswerBtn">Καθαρισμός</button>
+          </div>
+          <button id="skipBtn">Παράβλεψη</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="gameOver" class="card center" style="display:none;margin-top:12px">
+      <h2 style="margin:0 0 8px">Τέλος παιχνιδιού!</h2>
+      <p>Σκορ: <strong id="finalScore">0</strong> <span id="isRecord" class="muted"></span></p>
+      <button id="playAgain" class="primary">Παίξε ξανά</button>
+    </section>
+  </main>
+
+  <script>
+    const $ = (s)=>document.querySelector(s);
+    const $$ = (s)=>document.querySelectorAll(s);
+
+    const stripAccents = (s)=> (s||"")
+      .normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+      .replace(/ς/g,"σ").toUpperCase();
+
+    const shuffle = (arr)=>{ const a=[...arr]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; };
+
+    const WORDS = [
+      "σπιτι","φως","νερο","γη","αλατι","μηλο","ψωμι","γαλα","δρομος","ορος","πουλι",
+      "σκαλα","θυρα","λεξη","ωρα","μελι","βραδυ","πρωι","βημα","χρωμα","ηχος","φορεμα",
+      "παρκο","παιδι","μπαλα","γραφη","φιλια","ειρηνη","καρδια","λεων","αερας","βοτανο",
+      "φεγγαρι","δασκαλος","κιθαρα","κουζινα","παραλια","παραθυρο","τεχνη","ιστορια",
+      "παιχνιδι","κουκλα","ποδηλατο","καλοκαιρι","καταιγιδα","ανοιξη","χειμωνας","φθινοπωρο",
+      "κουλουρι","μελιτζανα","ντοματα","πατατες","γαριδες","ψαρακι","καμηλα","δελφινι",
+      "υπολογιστης","προγραμματιστης","πανεπιστημιο","βιβλιοθηκη","τηλεφωνο","διασκεδαση",
+      "περιεργεια","προκληση","ταχυτητα","καθηγητης","συγγραφεας","μεταφραστης","δημιουργια",
+      "μαγειρικη","φωτογραφια","οικολογια","αρχαιολογια","αεροδρομιο","μουσειολογια",
+      "κοκκινο","μπλε","κιτρινο","πρασινο","μωβ","λευκο","μαυρο","γκρι",
+      "ελλαδα","κυπρος","ιταλια","γαλλια","ισπανια","τουρκια","πορτογαλια","αλβανια",
+      "λεοπαρδαλης","καμηλοπαρδαλη","σκαντζοχοιρος","πελεκανος","αλεπου","λυκος","αρκουδα","γατα","σκυλος"
+    ];
+    const getLenType = (w)=> stripAccents(w).length<=5 ? "short":"long";
+
+    // Υποδείξεις
+    const COLORS = new Set(["ΚΟΚΚΙΝΟ","ΜΠΛΕ","ΚΙΤΡΙΝΟ","ΠΡΑΣΙΝΟ","ΜΩΒ","ΛΕΥΚΟ","ΜΑΥΡΟ","ΓΚΡΙ"]);
+    const COUNTRIES = new Set(["ΕΛΛΑΔΑ","ΚΥΠΡΟΣ","ΙΤΑΛΙΑ","ΓΑΛΛΙΑ","ΙΣΠΑΝΙΑ","ΤΟΥΡΚΙΑ","ΠΟΡΤΟΓΑΛΙΑ","ΑΛΒΑΝΙΑ"]);
+    const ANIMALS = new Set(["ΛΕΟΠΑΡΔΑΛΗΣ","ΚΑΜΗΛΟΠΑΡΔΑΛΗ","ΣΚΑΝΤΖΟΧΟΙΡΟΣ","ΠΕΛΕΚΑΝΟΣ","ΑΛΕΠΟΥ","ΛΥΚΟΣ","ΑΡΚΟΥΔΑ","ΓΑΤΑ","ΣΚΥΛΟΣ","ΔΕΛΦΙΝΙ","ΚΑΜΗΛΑ"]);
+    const SEASONS = new Set(["ΑΝΟΙΞΗ","ΚΑΛΟΚΑΙΡΙ","ΧΕΙΜΩΝΑΣ","ΦΘΙΝΟΠΩΡΟ"]);
+    const PROFESSIONS = new Set(["ΔΑΣΚΑΛΟΣ","ΚΑΘΗΓΗΤΗΣ","ΣΥΓΓΡΑΦΕΑΣ","ΜΕΤΑΦΡΑΣΤΗΣ","ΠΡΟΓΡΑΜΜΑΤΙΣΤΗΣ"]);
+    const categoryFor = (w)=>{
+      const up = stripAccents(w);
+      if (COLORS.has(up)) return "χρώμα";
+      if (COUNTRIES.has(up)) return "χώρα";
+      if (ANIMALS.has(up)) return "ζώο";
+      if (SEASONS.has(up)) return "εποχή";
+      if (PROFESSIONS.has(up)) return "επάγγελμα";
+      if (up.endsWith("ΟΛΟΓΙΑ")) return "επιστήμη/-λογία";
+      return "καθημερινή λέξη";
+    };
+
+    // State
+    const bestKey="ws_best_vanilla";
+    let dark=false, status="idle";
+    let lengthFilter="mixed";
+    let roundSeconds=45, timeLeft=45, timerId=null;
+    let round=0, maxRounds=10, score=0, best=Number(localStorage.getItem(bestKey)||0);
+    let currentWord="", scrambled=[], hintUsed=false;
+
+    // Anti-repeat deck
+    let deck=[];
+
+    // Elements
+    const themeBtn=$("#themeBtn"), startBtn=$("#startBtn"), stopBtn=$("#stopBtn");
+    const rounds=$("#rounds"), roundsVal=$("#roundsVal"), roundEl=$("#round"), roundMaxEl=$("#roundMax");
+    const scoreEl=$("#score"), bestEl=$("#best"), timeEl=$("#time"), timeBox=$("#timeBox");
+    const idleMsg=$("#idleMsg"), playUI=$("#playUI"), hintText=$("#hintText");
+    const poolZone=$("#poolZone"), slotsWrap=$("#slots");
+    const answerInput=$("#answer"), checkBtn=$("#checkBtn"), reshuffleBtn=$("#reshuffleBtn"), hintBtn=$("#hintBtn"), skipBtn=$("#skipBtn"), clearAnswerBtn=$("#clearAnswerBtn");
+    const gameOver=$("#gameOver"), finalScore=$("#finalScore"), isRecord=$("#isRecord"), playAgain=$("#playAgain");
+
+    bestEl.textContent = best; roundMaxEl.textContent = maxRounds; timeEl.textContent = roundSeconds;
+
+    // Theme
+    themeBtn.addEventListener("click", ()=>{
+      dark=!dark; document.documentElement.classList.toggle("dark",dark);
+      themeBtn.textContent = dark ? "Σκοτεινό 🌙" : "Φωτεινό ☀️";
+    });
+
+    // Settings
+    rounds.addEventListener("input", ()=>{ maxRounds=Number(rounds.value); roundsVal.textContent=maxRounds; roundMaxEl.textContent=maxRounds; });
+    $$('[data-length]').forEach(btn=>btn.addEventListener("click", ()=>{ lengthFilter=btn.getAttribute("data-length"); $$('[data-length]').forEach(b=>b.classList.remove("primary")); btn.classList.add("primary"); }));
+    $$('[data-time]').forEach(btn=>btn.addEventListener("click", ()=>{ roundSeconds=Number(btn.getAttribute("data-time")); timeEl.textContent=roundSeconds; $$('[data-time]').forEach(b=>b.classList.remove("primary")); btn.classList.add("primary"); }));
+
+    // Pool & deck
+    function pool(){ return WORDS.filter(w => lengthFilter==="mixed" ? true : getLenType(w)===lengthFilter); }
+    function refillDeck(){ deck = shuffle(pool().slice()); }
+    function pickFromDeck(){ if (deck.length===0) refillDeck(); return deck.pop(); }
+
+    // Helpers
+    function makeLetter(ch, {draggable=true, ghost=false}={}){
+      const span=document.createElement("span");
+      span.className="letter" + (ghost? " ghost": "");
+      span.textContent=ch;
+      if (draggable && !ghost){
+        span.setAttribute("draggable","true");
+        span.addEventListener("dragstart", (e)=>{ span.classList.add("dragging"); e.dataTransfer.effectAllowed="move"; e.dataTransfer.setData("text/plain", ch); });
+        span.addEventListener("dragend", ()=>{ span.classList.remove("dragging"); $$(".letter.over").forEach(el=>el.classList.remove("over")); syncInputFromSlots(); });
+      }
+      span.addEventListener("click", ()=>{
+        const parent=span.parentElement;
+        if (parent===poolZone) placeInFirstEmptySlot(span);
+        else if (parent?.classList.contains("slot")) moveToPool(span);
+      });
+      return span;
+    }
+
+    function createSlots(n){
+      slotsWrap.innerHTML="";
+      for (let i=0;i<n;i++){
+        const slot=document.createElement("div");
+        slot.className="slot empty";
+        slot.addEventListener("dragover", (e)=>{ e.preventDefault(); slot.classList.add("active"); });
+        slot.addEventListener("dragleave", ()=> slot.classList.remove("active"));
+        slot.addEventListener("drop", (e)=>{
+          e.preventDefault(); slot.classList.remove("active");
+          const dragging=document.querySelector(".letter.dragging");
+          if (!dragging) return;
+          // Αν έχει ήδη γράμμα, γύρνα το στο pool
+          const existing=slot.querySelector(".letter");
+          if (existing) moveToPool(existing);
+          slot.innerHTML="";
+          slot.appendChild(dragging);
+          slot.classList.remove("empty");
+          syncInputFromSlots();
+        });
+        slotsWrap.appendChild(slot);
+      }
+    }
+
+    function setSlotEmptyState(){
+      [...slotsWrap.children].forEach(slot=>{
+        const hasLetter = !!slot.querySelector(".letter");
+        slot.classList.toggle("empty", !hasLetter);
+      });
+    }
+
+    function moveToPool(letterEl){
+      // Αν το γράμμα ήταν ghost (από typing), απλά το αφαιρούμε
+      if (letterEl.classList.contains("ghost")) { letterEl.remove(); setSlotEmptyState(); return; }
+      poolZone.appendChild(letterEl);
+      setSlotEmptyState(); syncInputFromSlots();
+    }
+
+    function placeInFirstEmptySlot(letterEl){
+      const emptySlot=[...slotsWrap.children].find(s=>!s.querySelector(".letter"));
+      if (!emptySlot) return;
+      emptySlot.innerHTML="";
+      emptySlot.appendChild(letterEl);
+      emptySlot.classList.remove("empty");
+      syncInputFromSlots();
+    }
+
+    function buildPool(letters){
+      poolZone.innerHTML="";
+      letters.forEach(ch=> poolZone.appendChild(makeLetter(ch)));
+    }
+
+    function syncInputFromSlots(){
+      const str=[...slotsWrap.children].map(s=>{
+        const el=s.querySelector(".letter");
+        return el? el.textContent : "";
+      }).join("");
+      answerInput.value = str;
+      setSlotEmptyState();
+    }
+
+    function clearSlotsToPool(){
+      // μεταφέρει όλα τα «πραγματικά» γράμματα από slots πίσω στο pool
+      [...slotsWrap.children].forEach(slot=>{
+        const el=slot.querySelector(".letter");
+        if (el){
+          if (el.classList.contains("ghost")) el.remove();
+          else poolZone.appendChild(el);
+        }
+        slot.innerHTML="";
+        slot.classList.add("empty");
+      });
+    }
+
+    function syncSlotsFromInput(){
+      // Καθαρίζουμε slots (επιστρέφουμε πραγματικά γράμματα στο pool)
+      clearSlotsToPool();
+      const up = stripAccents(answerInput.value||"");
+      const chars = [...up].slice(0, slotsWrap.children.length);
+      chars.forEach((ch, i)=>{
+        const ghost=makeLetter(ch,{draggable:false, ghost:true});
+        const slot=slotsWrap.children[i];
+        slot.appendChild(ghost);
+        slot.classList.remove("empty");
+      });
+    }
+
+    // Game flow
+    function pickWord(){
+      currentWord = pickFromDeck();
+      const letters = shuffle(stripAccents(currentWord).split(""));
+      if (letters.join("")===stripAccents(currentWord)) letters.reverse();
+      scrambled = letters;
+      hintUsed=false; hintText.textContent="";
+      buildPool(scrambled);
+      createSlots(stripAccents(currentWord).length);
+      answerInput.value="";
+      setTimeout(()=>answerInput.focus(),0);
+    }
+
+    function tick(){ timeLeft--; timeEl.textContent=timeLeft; timeBox.classList.toggle("time-low", status==="playing" && timeLeft<=10); if (timeLeft<=0){ nextRound(false); } }
+    function startTimer(){ stopTimer(); timeLeft=roundSeconds; timeEl.textContent=timeLeft; timerId=setInterval(tick,1000); }
+    function stopTimer(){ if (timerId){ clearInterval(timerId); timerId=null; } }
+
+    function startGame(){
+      score=0; round=1; status="playing";
+      refillDeck();
+      idleMsg.style.display="none"; playUI.style.display="block"; gameOver.style.display="none";
+      startBtn.style.display="none"; stopBtn.style.display="inline-block";
+      scoreEl.textContent=score; roundEl.textContent=round;
+      pickWord(); startTimer();
+    }
+
+    function stopGame(){
+      status="over"; stopTimer();
+      startBtn.style.display="inline-block"; stopBtn.style.display="none";
+      playUI.style.display="none"; gameOver.style.display="block";
+      finalScore.textContent = score;
+      const newRecord = score>best; if (newRecord){ best=score; localStorage.setItem(bestKey,String(best)); }
+      bestEl.textContent = best; isRecord.textContent = newRecord ? "— Νέο ρεκόρ!" : "";
+    }
+
+    function nextRound(won){
+      if (won){
+        const base=100, bonus=Math.max(0,timeLeft)*2, hintPenalty=hintUsed?30:0;
+        score = Math.max(0, score + base + bonus - hintPenalty);
+        scoreEl.textContent = score;
+      }
+      if (round>=maxRounds){ stopGame(); return; }
+      round++; roundEl.textContent=round; pickWord(); startTimer();
+    }
+
+    function currentAttempt(){
+      const typed = stripAccents((answerInput.value||"").trim());
+      if (typed.length) return typed;
+      const fromSlots=[...slotsWrap.children].map(s=>{
+        const el=s.querySelector(".letter");
+        return el? el.textContent : "";
+      }).join("");
+      return fromSlots;
+    }
+
+    function checkAnswer(){
+      const attempt = currentAttempt();
+      if (!attempt) return;
+      if (attempt===stripAccents(currentWord)){ nextRound(true); }
+      else { score=Math.max(0,score-10); scoreEl.textContent=score; answerInput.classList.add("shake"); setTimeout(()=>answerInput.classList.remove("shake"),350); }
+    }
+
+    function revealHint(){
+      if (!currentWord || hintUsed) return;
+      hintUsed=true;
+      hintText.textContent = "Υπόδειξη: " + categoryFor(currentWord);
+      if (!answerInput.value){
+        const first=stripAccents(currentWord)[0];
+        answerInput.value = first;
+        syncSlotsFromInput();
+      }
+    }
+
+    function reshuffle(){
+      // Ανακάτεμα μόνο του pool (ό,τι δεν έχεις τοποθετήσει σε slots)
+      const poolLetters = [...poolZone.querySelectorAll(".letter")].map(s=>s.textContent);
+      const mixed = shuffle(poolLetters);
+      [...poolZone.querySelectorAll(".letter")].forEach((el,i)=>{ el.textContent=mixed[i]; });
+    }
+
+    function clearAnswer(){
+      answerInput.value="";
+      clearSlotsToPool();
+    }
+
+    // Events
+    $("#startBtn").addEventListener("click", startGame);
+    $("#stopBtn").addEventListener("click", stopGame);
+    $("#checkBtn").addEventListener("click", checkAnswer);
+    $("#skipBtn").addEventListener("click", ()=> nextRound(false));
+    $("#hintBtn").addEventListener("click", revealHint);
+    $("#reshuffleBtn").addEventListener("click", reshuffle);
+    $("#clearAnswerBtn").addEventListener("click", clearAnswer);
+    $("#playAgain").addEventListener("click", startGame);
+
+    answerInput.addEventListener("input", syncSlotsFromInput);
+    answerInput.addEventListener("keydown", (e)=>{ if (e.key==="Enter" && status==="playing"){ e.preventDefault(); checkAnswer(); } });
+  </script>
+</body>
+</html>

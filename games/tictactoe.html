@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Τρίλιζα – Light/Dark Mode</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#111827; --text:#e5e7eb; --muted:#9ca3af;
+    --g:#22c55e; --b:#2563eb; --win:#f59e0b;
+  }
+  body.light{
+    --bg:#f8fafc; --panel:#ffffff; --text:#111827; --muted:#4b5563;
+    --g:#16a34a; --b:#2563eb; --win:#d97706;
+  }
+
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--text);
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    display:grid; place-items:center; min-height:100vh; padding:12px; transition:background .3s,color .3s}
+  .app{width:min(96vw,560px)}
+  h1{font-size:18px; margin:0 0 8px; text-align:center}
+  .controls{background:var(--panel); border:1px solid rgba(0,0,0,.1);
+    border-radius:14px; padding:10px; display:grid; gap:8px}
+  .row{display:grid; gap:8px; grid-template-columns:1fr 1fr}
+  @media (min-width:520px){ .row.three{grid-template-columns:1fr 1fr 1fr} }
+  .select,.button{appearance:none; outline:none;
+    border:1px solid rgba(0,0,0,.1); background:#0b1224; color:var(--text);
+    border-radius:10px; padding:10px 12px; font-size:14px; transition:.3s; cursor:pointer}
+  body.light .select, body.light .button{background:#f1f5f9; color:var(--text)}
+  .button.primary{background:#1d4ed8; color:#fff}
+  .button.ghost{background:transparent}
+  .status{font-size:13px; color:var(--muted); text-align:center; min-height:20px}
+  .board{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px}
+  .cell{position:relative; width:100%; display:block; background:#0b1020;
+    border:1px solid rgba(255,255,255,.06); border-radius:16px; overflow:hidden}
+  body.light .cell{background:#e2e8f0; border-color:#cbd5e1}
+  .cell::after{content:""; display:block; padding-top:100%}
+  .cell .mark{position:absolute; inset:0; display:grid; place-items:center;
+    font-weight:700; font-size:48px}
+  .cell.X .mark{color:var(--g)}
+  .cell.O .mark{color:var(--b)}
+  .cell.win{box-shadow:0 0 0 3px var(--win) inset, 0 6px 20px rgba(0,0,0,.15)}
+  footer{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-top:10px}
+  .scores{display:flex; justify-content:center; gap:14px; font-size:13px; color:var(--muted)}
+
+  /* Modal */
+  .modal-backdrop{position:fixed; left:0; top:0; right:0; bottom:0;
+    background:rgba(0,0,0,.55); display:none; align-items:center;
+    justify-content:center; padding:16px; z-index:1000}
+  .modal-backdrop.show{display:flex}
+  .modal{background:var(--panel); border:1px solid rgba(0,0,0,.1);
+    border-radius:14px; max-width:420px; width:100%; padding:16px; text-align:center}
+  .modal h2{margin:0 0 8px; font-size:18px}
+  .modal p{margin:0 0 14px; color:var(--muted); font-size:14px}
+  .modal .actions{display:flex; gap:8px; justify-content:center}
+  .modal .button{padding:10px 14px}
+</style>
+</head>
+<body>
+  <div class="app">
+    <h1>Τρίλιζα — 2 Παίκτες & AI</h1>
+    <div class="controls">
+      <div class="row">
+        <select id="mode" class="select">
+          <option value="pvp">2 Παίκτες</option>
+          <option value="ai">VS Υπολογιστή</option>
+        </select>
+        <select id="difficulty" class="select">
+          <option value="easy">AI: Εύκολο</option>
+          <option value="hard" selected>AI: Αήττητο</option>
+        </select>
+      </div>
+      <div class="row">
+        <select id="whoStarts" class="select">
+          <option value="human" selected>Πρώτος: Παίκτης</option>
+          <option value="ai">Πρώτος: Υπολογιστής</option>
+          <option value="random">Πρώτος: Τυχαία</option>
+        </select>
+        <select id="starter" class="select">
+          <option value="X" selected>Ξεκινάει: X</option>
+          <option value="O">Ξεκινάει: O</option>
+          <option value="random">Τυχαία</option>
+        </select>
+      </div>
+      <!-- ΝΕΑ θέση: τρίτη σειρά με τρία κουμπιά, μαζί και το Φωτεινό/Σκοτεινό -->
+      <div class="row three">
+        <button id="newGame" class="button primary">Νέο Παιχνίδι</button>
+        <button id="resetScores" class="button">Μηδενισμός Σκορ</button>
+        <button id="toggleTheme" class="button ghost">Φωτεινό ☀️</button>
+      </div>
+
+      <div class="scores">
+        <span>Σκορ X: <b id="scoreX">0</b></span>
+        <span>Σκορ O: <b id="scoreO">0</b></span>
+        <span>Ισοπαλίες: <b id="scoreD">0</b></span>
+      </div>
+      <div id="status" class="status"></div>
+    </div>
+
+    <div class="board" id="board"></div>
+
+    <footer>
+      <button id="undo" class="button">Undo</button>
+      <button id="redo" class="button">Redo</button>
+      <button id="resetScoresFooter" class="button">Μηδενισμός Σκορ</button>
+    </footer>
+  </div>
+
+  <!-- Modal -->
+  <div id="modal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal">
+      <h2 id="modalTitle">Μήνυμα</h2>
+      <p id="modalMsg">Κείμενο μηνύματος</p>
+      <div class="actions">
+        <button id="modalClose" class="button">Κλείσιμο</button>
+        <button id="modalRetry" class="button primary">Νέο Παιχνίδι</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  var WIN_LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  function other(p){return p==='X'?'O':'X';}
+  var state={board:[null,null,null,null,null,null,null,null,null],turn:'X',mode:'pvp',difficulty:'hard',human:'X',ai:'O',over:false,scores:{X:0,O:0,D:0},history:[],future:[]};
+
+  var $board=document.getElementById('board'),$status=document.getElementById('status');
+  var $mode=document.getElementById('mode'),$difficulty=document.getElementById('difficulty');
+  var $starter=document.getElementById('starter'),$whoStarts=document.getElementById('whoStarts');
+  var $newGame=document.getElementById('newGame'),$undo=document.getElementById('undo'),$redo=document.getElementById('redo');
+  var $resetScores=document.getElementById('resetScores'),$resetScoresFooter=document.getElementById('resetScoresFooter');
+  var $scoreX=document.getElementById('scoreX'),$scoreO=document.getElementById('scoreO'),$scoreD=document.getElementById('scoreD');
+
+  var $modal=document.getElementById('modal'),$modalTitle=document.getElementById('modalTitle');
+  var $modalMsg=document.getElementById('modalMsg'),$modalClose=document.getElementById('modalClose'),$modalRetry=document.getElementById('modalRetry');
+
+  var $toggleTheme=document.getElementById('toggleTheme');
+
+  function showModal(t,m){$modalTitle.textContent=t;$modalMsg.textContent=m;$modal.classList.add('show');}
+  function hideModal(){$modal.classList.remove('show');}
+  $modalClose.onclick=hideModal;$modalRetry.onclick=function(){hideModal();startNewGame();};
+  $modal.onclick=function(e){if(e.target===$modal)hideModal();};
+
+  var cells=[];for(var i=0;i<9;i++){var c=document.createElement('button');c.className='cell empty';c.innerHTML='<span class="mark"></span>'; (function(i){c.onclick=function(){handleHumanMove(i);};})(i);cells.push(c);$board.appendChild(c);}
+
+  function getWinner(b){for(var k=0;k<WIN_LINES.length;k++){var l=WIN_LINES[k],a=l[0],d=l[1],f=l[2];if(b[a]&&b[a]===b[d]&&b[d]===b[f])return{winner:b[a],line:l};}for(var j=0;j<9;j++){if(!b[j])return null;}return{winner:'D'};}
+  function setStatus(m){$status.textContent=m||'';}
+  function render(){for(var i=0;i<9;i++){var el=cells[i],mark=el.querySelector('.mark');mark.textContent=state.board[i]||'';el.className='cell';if(state.board[i]==='X')el.classList.add('X');if(state.board[i]==='O')el.classList.add('O');if(!state.board[i]&&!state.over)el.classList.add('empty');el.disabled=!!state.board[i]||state.over;}$scoreX.textContent=state.scores.X;$scoreO.textContent=state.scores.O;$scoreD.textContent=state.scores.D;}
+  function startNewGame(){state.board=[null,null,null,null,null,null,null,null,null];state.over=false;state.history=[];state.future=[];var st=$starter.value;if(st==='random')st=Math.random()<.5?'X':'O';state.turn=st;state.mode=$mode.value;state.difficulty=$difficulty.value;if(state.mode==='ai'){var who=$whoStarts.value;if(who==='random')who=Math.random()<.5?'human':'ai';if(who==='ai'){state.ai=st;state.human=other(st);}else{state.human=st;state.ai=other(st);} }else{$whoStarts.disabled=true;state.human='X';state.ai='O';}setStatus('Σειρά: '+state.turn);render();if(state.mode==='ai'&&state.turn===state.ai)setTimeout(aiMove,200);}
+  function handleHumanMove(i){if(state.over||state.board[i])return;if(state.mode==='ai'&&state.turn!==state.human)return;pushHistory();state.board[i]=state.turn;afterMove();if(!state.over&&state.mode==='ai'&&state.turn===state.ai)setTimeout(aiMove,220);}
+  function afterMove(){var r=getWinner(state.board);if(r){state.over=true;if(r.winner==='D'){state.scores.D++;showModal('Ισοπαλία','Κανείς δεν κέρδισε. Θέλετε ξανά;');}else{state.scores[r.winner]++;showModal('Νίκη του '+r.winner+'!','Θέλετε ξανά;');}render();return;}state.turn=other(state.turn);setStatus('Σειρά: '+state.turn);render();}
+  function pushHistory(){state.history.push({board:state.board.slice(),turn:state.turn,over:state.over});state.future=[];}
+  function undo(){var p=state.history.pop();if(!p)return;state.future.push({board:state.board.slice(),turn:state.turn,over:state.over});state.board=p.board.slice();state.turn=p.turn;state.over=p.over;render();}
+  function redo(){var n=state.future.pop();if(!n)return;state.history.push({board:state.board.slice(),turn:state.turn,over:state.over});state.board=n.board.slice();state.turn=n.turn;state.over=n.over;render();}
+  function aiMove(){if(state.over||state.turn!==state.ai)return;pushHistory();var mv=state.difficulty==='easy'?randomMove(state.board):bestMove(state.board,state.ai);if(mv!=null)state.board[mv]=state.ai;afterMove();}
+  function randomMove(b){var a=[];for(var i=0;i<9;i++){if(!b[i])a.push(i);}return a.length?a[Math.floor(Math.random()*a.length)]:null;}
+  function bestMove(b,ai){var best=-Infinity,m=null;for(var i=0;i<9;i++){if(!b[i]){b[i]=ai;var s=minimax(b,0,false,ai,other(ai));b[i]=null;if(s>best){best=s;m=i;}}}return m;}
+  function minimax(b,d,max,ai,h){var r=getWinner(b);if(r){if(r.winner===ai)return 10-d;if(r.winner===h)return d-10;return 0;}if(max){var best=-Infinity;for(var i=0;i<9;i++){if(!b[i]){b[i]=ai;best=Math.max(best,minimax(b,d+1,false,ai,h));b[i]=null;}}return best;}else{var best=Infinity;for(var i=0;i<9;i++){if(!b[i]){b[i]=h;best=Math.min(best,minimax(b,d+1,true,ai,h));b[i]=null;}}return best;}}
+
+  // Light/Dark toggle with emoji + αποθήκευση
+  function applyTheme(){
+    var t=localStorage.getItem('theme')||'dark';
+    if(t==='light'){
+      document.body.classList.add('light');
+      $toggleTheme.textContent='Σκοτεινό 🌙';
+    }else{
+      document.body.classList.remove('light');
+      $toggleTheme.textContent='Φωτεινό ☀️';
+    }
+  }
+  $toggleTheme.onclick=function(){
+    var cur=document.body.classList.contains('light')?'light':'dark';
+    var next=cur==='light'?'dark':'light';
+    localStorage.setItem('theme',next);
+    applyTheme();
+  };
+
+  $newGame.onclick=startNewGame;$mode.onchange=startNewGame;$difficulty.onchange=startNewGame;$starter.onchange=startNewGame;$whoStarts.onchange=startNewGame;
+  $undo.onclick=undo;$redo.onclick=redo;
+  function resetScores(){state.scores={X:0,O:0,D:0};render();}
+  $resetScores.onclick=resetScores;$resetScoresFooter.onclick=resetScores;
+
+  startNewGame();applyTheme();
+</script>
+</body>
+</html>

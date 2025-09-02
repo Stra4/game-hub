@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Game Hub</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(to bottom right, #1e3c72, #2a5298);
+      color: white;
+      text-align: center;
+      margin: 0;
+      padding: 0;
+    }
+
+    .container {
+      padding: 40px 20px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 2.5em;
+      margin-bottom: 30px;
+    }
+
+    .button-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .game-button {
+      background-color: #ffffff22;
+      color: white;
+      padding: 16px 24px;
+      border: 2px solid white;
+      border-radius: 10px;
+      text-decoration: none;
+      font-size: 1.2em;
+      transition: all 0.3s ease;
+    }
+
+    .game-button:hover {
+      background-color: white;
+      color: #2a5298;
+      transform: scale(1.05);
+    }
+
+    @media (min-width: 600px) {
+      .button-grid {
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+
+      .game-button {
+        min-width: 160px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎮 Game Hub</h1>
+    <div class="button-grid">
+      <a href="games/hangman.html" class="game-button">Κρεμάλα</a>
+      <a href="games/puzzle.html" class="game-button">Παζλ</a>
+      <a href="games/tictactoe.html" class="game-button">Τρίλιζα</a>
+      <a href="games/memory.html" class="game-button">Memory Game</a>
+      <a href="games/maze.html" class="game-button">Λαβύρινθος</a>
+      <a href="games/scramble.html" class="game-button">Μπερδεμένες Λέξεις</a>
+    </div>
+  </div>
+</body>
+</html>

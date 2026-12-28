@@ -1,32 +1,27 @@
 <!doctype html>
-<html lang="el" data-theme="auto">
+<html lang="el">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Κρεμάλα — Μεγαλύτερο Λεξιλόγιο</title>
+<title>Κρεμάλα</title>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="../assets/common.css" />
+<script src="../assets/common.js"></script>
 <style>
   :root{
     --bg:#0e0f12; --panel:#171923; --ink:#e6e8f2; --muted:#9aa3b2;
     --accent:#7c5cff; --accent-2:#2dd4bf; --bad:#e11d48; --good:#16a34a;
     --radius:14px; --gap:14px; --tap:48px; --kbd-cols:12; --font-base:16px;
-    --header-h:56px; --border:#212433; --panel-border:#202538;
+    --border:#212433; --panel-border:#202538;
   }
   html[data-theme="light"]{
     --bg:#f6f7fb; --panel:#ffffff; --ink:#0d1321; --muted:#55627a;
     --accent:#6b4eff; --accent-2:#0ea5e9; --bad:#e11d48; --good:#16a34a;
     --border:#e5e8f0; --panel-border:#e7eaf3;
   }
-  @media (prefers-color-scheme: light){
-    html[data-theme="auto"]{
-      --bg:#f6f7fb; --panel:#ffffff; --ink:#0d1321; --muted:#55627a;
-      --accent:#6b4eff; --accent-2:#0ea5e9; --bad:#e11d48; --good:#16a34a;
-      --border:#e5e8f0; --panel-border:#e7eaf3;
-    }
-  }
   @media (max-width: 920px){ :root{ --kbd-cols:10; } }
   @media (max-width: 640px){ :root{ --kbd-cols:7; --font-base:17px; --gap:12px; --tap:54px; } }
   *{box-sizing:border-box}
-  html,body{height:100%}
   body{
     margin:0;
     font: var(--font-base)/1.45 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Noto Sans",sans-serif;
@@ -44,15 +39,13 @@
     transition: background-color .25s ease, border-color .25s ease;
   }
   header{
-    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
     position:sticky; top:0; z-index:3;
     background:linear-gradient(180deg, color-mix(in oklab, var(--panel) 85%, transparent) 70%, rgba(0,0,0,0));
     padding:6px 4px 8px;
   }
   .title{ display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:.3px; min-width:0; }
-  .badge{font-size:12px; color:var(--muted)}
-  @media (max-width:640px){ .badge{ display:none; } }
-  .controls{ display:flex; gap:8px; flex-wrap:nowrap; }
+  .controls{ display:flex; gap:8px; flex-wrap:wrap; }
   .controls button{ white-space:nowrap; }
   button{
     appearance:none; background:color-mix(in oklab, var(--panel) 70%, #1e2230);
@@ -61,19 +54,17 @@
     transition:.15s transform ease,.15s background ease,.15s border ease,.15s box-shadow ease,.25s color ease;
     font-weight:700; min-height:44px; touch-action:manipulation;
   }
-  html[data-theme="light"] button,
-  html[data-theme="auto"] button{ border-color: var(--panel-border); background: color-mix(in oklab, var(--panel) 92%, #e6e9f3); }
+  html[data-theme="light"] button{ border-color: var(--panel-border); background: color-mix(in oklab, var(--panel) 92%, #e6e9f3); }
   button:hover{transform:translateY(-1px); background:color-mix(in oklab, var(--panel) 80%, #2b3046)}
-  html[data-theme="light"] button:hover,
-  html[data-theme="auto"] button:hover{ background: color-mix(in oklab, var(--panel) 96%, #dfe4f2); }
+  html[data-theme="light"] button:hover{ background: color-mix(in oklab, var(--panel) 96%, #dfe4f2); }
   button:active{transform:translateY(0)}
   button:disabled{opacity:.55; cursor:not-allowed}
   .accent{border-color:var(--accent); box-shadow:0 0 0 1px color-mix(in oklab, var(--accent) 38%, transparent)}
-  @media (max-width:640px){ .controls button{ padding:9px 12px; font-size:15px; } }
+  @media (max-width:640px){ header{ position:static; } .controls{ gap:6px; } .controls button{ padding:6px 8px; font-size:13px; } }
   .infobar{ display:none; }
   @media (max-width:640px){
     .infobar{
-      position:sticky; top:calc(var(--header-h) + 6px); z-index:2;
+      position:sticky; top:6px; z-index:2;
       display:flex; align-items:center; gap:10px; flex-wrap:wrap;
       background:color-mix(in oklab, var(--panel) 92%, #121624);
       border:1px solid var(--panel-border); color:color-mix(in oklab, var(--ink) 85%, #0e162f);
@@ -83,26 +74,25 @@
     .infobar .dot{opacity:.6}
     .infobar .caps{font-variant:small-caps; letter-spacing:.4px}
   }
-  .grid{ display:grid; grid-template-columns:1.05fr 1fr; gap:var(--gap); }
-  @media (max-width: 900px){ .grid{ grid-template-columns:1fr; } }
+  .grid{ display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:var(--gap); }
+  @media (max-width: 900px){ .grid{ grid-template-columns:minmax(0,1fr); } }
   .panel{ background:var(--panel); border:1px solid var(--panel-border); border-radius:var(--radius); padding:12px;
           transition: background-color .25s ease, border-color .25s ease; }
   .stage{ display:flex; align-items:center; justify-content:center; min-height:220px }
-  @media (max-width:640px){ .stage{ min-height:180px } }
+  @media (max-width:640px){ .stage{ min-height:0 } .stage svg{ height:min(150px,22vh) } .kbd-hint{ display:none } }
   svg{max-width:100%; height:auto}
   .status{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; color:var(--muted); font-weight:700 }
   .lives{color:var(--accent-2)} .misses{color:var(--bad)}
   @media (max-width:640px){ .status{ display:none; } }
   .word{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:8px; letter-spacing:1px; }
-  .slot{ min-width:30px; height:46px; display:grid; place-items:center; border-bottom:3px solid var(--panel-border); font-size:26px; font-weight:900; transition: border-color .25s, color .25s; }
+  .slot{ min-width:30px; height:46px; display:grid; place-items:center; border-bottom:3px solid var(--muted); font-size:26px; font-weight:900; transition: border-color .25s, color .25s; }
   @media (max-width:640px){ .slot{ min-width:26px; height:42px; font-size:24px } }
   .slot.revealed{ color:var(--good); border-color:color-mix(in oklab, var(--good) 40%, var(--panel-border)) }
-  .keys{ display:grid; grid-template-columns: repeat(var(--kbd-cols), 1fr); gap:8px; margin-top:10px; }
-  .key{ height:var(--tap); border-radius:12px; background:color-mix(in oklab, var(--panel) 80%, #191d2a); border:1px solid var(--panel-border);
+  .keys{ display:grid; grid-template-columns: repeat(var(--kbd-cols), minmax(0,1fr)); gap:8px; margin-top:10px; }
+  .key{ padding:0; height:var(--tap); border-radius:12px; background:color-mix(in oklab, var(--panel) 80%, #191d2a); border:1px solid var(--panel-border);
         font-weight:800; user-select:none; -webkit-tap-highlight-color:transparent; font-size:clamp(14px,2.8vw,18px);
         transition: background-color .25s, border-color .25s, color .25s; }
-  html[data-theme="light"] .key,
-  html[data-theme="auto"] .key{ background: color-mix(in oklab, var(--panel) 96%, #e7ebf6); }
+  html[data-theme="light"] .key{ background: color-mix(in oklab, var(--panel) 96%, #e7ebf6); }
   .key.good{ background:color-mix(in oklab, var(--good) 28%, var(--panel)); border-color:var(--good) }
   .key.bad{ background:color-mix(in oklab, var(--bad) 28%, var(--panel)); border-color:var(--bad) }
   .toast{ margin-top:8px; background:color-mix(in oklab, var(--panel) 90%, #121624); border:1px dashed color-mix(in oklab, var(--panel-border) 80%, #2a3150);
@@ -116,19 +106,16 @@
 </style>
 </head>
 <body>
-  <div class="shell" role="application" aria-label="Παιχνίδι Κρεμάλα">
+  <div class="shell" aria-label="Παιχνίδι Κρεμάλα">
     <header id="appHeader">
       <div class="title">
-        <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path fill="#7c5cff" d="M4 21v-2h7v2H4Zm10.5-1q-1.875 0-3.187-1.312T10 15.5t1.313-3.187T14.5 11t3.188 1.313T19 15.5t-1.312 3.188T14.5 20Zm0-2q.825 0 1.413-.587T16.5 16t-.587-1.413T14.5 14t-1.413.587T12.5 16t.587 1.413T14.5 18ZM4 17V3h13v2H6v12H4Z"/></svg>
-        <div>
-          <div>Κρεμάλα</div>
-          <div class="badge">Mobile • HTML + CSS + JS</div>
-        </div>
+        <a class="hub-link" href="../index.html">← Παιχνίδια</a>
+        <span>Κρεμάλα</span>
       </div>
       <div class="controls">
         <button id="newGameBtn" class="accent" aria-label="Νέα παρτίδα">🔄 Νέα</button>
         <button id="giveUpBtn" aria-label="Παράδοση">🏳️ Παράδοση</button>
-        <button id="themeBtn" aria-label="Εναλλαγή θέματος">🌙 Σκοτεινό</button>
+        <button type="button" data-theme-toggle>Θέμα</button>
       </div>
     </header>
 
@@ -138,14 +125,17 @@
       <span>Ζωές: <strong id="livesTop">6</strong></span>
       <span class="dot">•</span>
       <span>Λάθη: <strong id="missesTop">0</strong></span>
+      <span class="dot">•</span>
+      <span>Σερί: <strong id="streakTop">0</strong></span>
     </div>
 
     <div class="grid" id="game">
       <section class="panel">
         <div class="status" aria-live="polite">
-          <span>Λέξη: <span class="caps" id="category">—</span></span>
+          <span>Θέμα: <span class="caps" id="category">—</span></span>
           <span class="lives">Ζωές: <strong id="lives">6</strong></span>
           <span class="misses">Λάθη: <strong id="misses">0</strong></span>
+          <span>Σερί: <strong id="streak">0</strong> (🏆 <span id="bestStreak">0</span>)</span>
         </div>
         <div class="stage" aria-hidden="true">
           <svg viewBox="0 0 300  260">
@@ -168,7 +158,7 @@
       <section class="panel">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px">
           <strong>Πληκτρολόγιο</strong>
-          <span class="footer">Υποστηρίζεται και φυσικό πληκτρολόγιο (Ελληνικό).</span>
+          <span class="footer kbd-hint">Παίζει και με το φυσικό πληκτρολόγιο.</span>
         </div>
         <div class="keys" id="keyboard" role="group" aria-label="Πλήκτρα γραμμάτων"></div>
         <div class="footer">Συμβουλή: Το <em>Σ</em> καλύπτει και το τελικό <em>ς</em>. Τόνοι αγνοούνται.</div>
@@ -181,45 +171,6 @@
   var $ = function(sel){ return document.querySelector(sel); };
   var $$ = function(sel, root){ return Array.prototype.slice.call((root||document).querySelectorAll(sel)); };
   var byId = function(id){ return document.getElementById(id); };
-
-  function setHeights(){
-    document.body.style.minHeight = window.innerHeight + "px";
-    var header = byId("appHeader");
-    if (header){ document.documentElement.style.setProperty("--header-h", header.offsetHeight + "px"); }
-  }
-  window.addEventListener("resize", setHeights);
-  setHeights();
-
-  var THEME_KEY = "hangman-theme";
-  function applyTheme(mode){
-    var html = document.documentElement;
-    html.setAttribute("data-theme", mode);
-    var btn = byId("themeBtn");
-    if (!btn) return;
-    if (mode === "light"){ btn.textContent = "🌞 Φωτεινό"; }
-    else if (mode === "dark"){ btn.textContent = "🌙 Σκοτεινό"; }
-    else {
-      var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
-      btn.textContent = prefersLight ? "🌞 Φωτεινό" : "🌙 Σκοτεινό";
-    }
-  }
-  function nextTheme(current){ if (current === "auto") return "light"; if (current === "light") return "dark"; return "auto"; }
-  function initTheme(){
-    var saved = localStorage.getItem(THEME_KEY) || "auto";
-    applyTheme(saved);
-    byId("themeBtn").addEventListener("click", function(){
-      var curr = document.documentElement.getAttribute("data-theme") || "auto";
-      var nxt = nextTheme(curr);
-      localStorage.setItem(THEME_KEY, nxt);
-      applyTheme(nxt);
-    }, {passive:true});
-    if (window.matchMedia){
-      var mq = window.matchMedia("(prefers-color-scheme: light)");
-      (mq.addEventListener ? mq.addEventListener : mq.addListener).call(mq, "change", function(){
-        if ((localStorage.getItem(THEME_KEY) || "auto") === "auto") applyTheme("auto");
-      });
-    }
-  }
 
   // ---------------- ΛΕΞΙΛΟΓΙΟ ----------------
   // Χωρίς τόνους/διαλυτικά, όλα ΚΕΦΑΛΑΙΑ.
@@ -235,7 +186,7 @@
     ["ΠΙΡΟΥΝΙ","ΑΝΤΙΚΕΙΜΕΝΑ"],["ΤΣΑΝΤΑ","ΑΝΤΙΚΕΙΜΕΝΑ"],["ΚΛΕΙΔΙ","ΑΝΤΙΚΕΙΜΕΝΑ"],["ΚΟΥΜΠΙ","ΑΝΤΙΚΕΙΜΕΝΑ"],
     ["ΛΑΜΠΑ","ΑΝΤΙΚΕΙΜΕΝΑ"],["ΠΑΓΟΥΡΙ","ΑΝΤΙΚΕΙΜΕΝΑ"],["ΜΟΛΥΒΙ","ΑΝΤΙΚΕΙΜΕΝΑ"],["ΣΤΥΛΟ","ΑΝΤΙΚΕΙΜΕΝΑ"],
     ["ΓΟΜΑ","ΑΝΤΙΚΕΙΜΕΝΑ"],["ΤΕΤΡΑΔΙΟ","ΑΝΤΙΚΕΙΜΕΝΑ"],["ΚΙΝΗΤΟ","ΑΝΤΙΚΕΙΜΕΝΑ"],["ΤΗΛΕΟΡΑΣΗ","ΑΝΤΙΚΕΙΜΕΝΑ"],
-    ["ΤΗΛΕΦΩΝΟ","ΑΝΤΙΚΕΙΜΕΝΑ"],["ΚΑΜΕΡΑ","ΑΝΤΙΚΕΙΜΕΝΑ"],["ΠΑΡΑΘΥΡΟ","ΑΝΤΙΚΕΙΜΕΝΑ"],
+    ["ΤΗΛΕΦΩΝΟ","ΑΝΤΙΚΕΙΜΕΝΑ"],["ΚΑΜΕΡΑ","ΑΝΤΙΚΕΙΜΕΝΑ"],["ΟΜΠΡΕΛΑ","ΑΝΤΙΚΕΙΜΕΝΑ"],
 
     // ΦΥΣΗ
     ["ΗΛΙΟΣ","ΦΥΣΗ"],["ΘΑΛΑΣΣΑ","ΦΥΣΗ"],["ΔΑΣΟΣ","ΦΥΣΗ"],["ΒΟΥΝΟ","ΦΥΣΗ"],["ΠΟΤΑΜΙ","ΦΥΣΗ"],
@@ -254,7 +205,7 @@
     ["ΥΠΟΛΟΓΙΣΤΗΣ","ΤΕΧΝΟΛΟΓΙΑ"],["ΚΩΔΙΚΑΣ","ΤΕΧΝΟΛΟΓΙΑ"],["ΔΙΑΔΙΚΤΥΟ","ΤΕΧΝΟΛΟΓΙΑ"],["ΠΛΗΚΤΡΟΛΟΓΙΟ","ΤΕΧΝΟΛΟΓΙΑ"],
     ["ΟΘΟΝΗ","ΤΕΧΝΟΛΟΓΙΑ"],["ΠΟΝΤΙΚΙ","ΤΕΧΝΟΛΟΓΙΑ"],["ΔΙΚΤΥΟ","ΤΕΧΝΟΛΟΓΙΑ"],["ΛΟΓΙΣΜΙΚΟ","ΤΕΧΝΟΛΟΓΙΑ"],
     ["ΠΡΟΓΡΑΜΜΑ","ΤΕΧΝΟΛΟΓΙΑ"],["ΔΕΔΟΜΕΝΑ","ΤΕΧΝΟΛΟΓΙΑ"],["ΕΦΑΡΜΟΓΗ","ΤΕΧΝΟΛΟΓΙΑ"],["ΡΟΜΠΟΤ","ΤΕΧΝΟΛΟΓΙΑ"],
-    ["ΣΕΡΒΕΡ","ΤΕΧΝΟΛΟΓΙΑ"],["ΒΑΣΗΔΕΔΟΜΕΝΩΝ","ΤΕΧΝΟΛΟΓΙΑ"],["ΔΙΕΠΑΦΗ","ΤΕΧΝΟΛΟΓΙΑ"],["ΗΧΕΙΟ","ΤΕΧΝΟΛΟΓΙΑ"],
+    ["ΣΕΡΒΕΡ","ΤΕΧΝΟΛΟΓΙΑ"],["ΑΛΓΟΡΙΘΜΟΣ","ΤΕΧΝΟΛΟΓΙΑ"],["ΔΙΕΠΑΦΗ","ΤΕΧΝΟΛΟΓΙΑ"],["ΗΧΕΙΟ","ΤΕΧΝΟΛΟΓΙΑ"],
 
     // ΣΠΙΤΙ
     ["ΚΗΠΟΣ","ΣΠΙΤΙ"],["ΚΟΥΖΙΝΑ","ΣΠΙΤΙ"],["ΔΩΜΑΤΙΟ","ΣΠΙΤΙ"],["ΚΡΕΒΑΤΙ","ΣΠΙΤΙ"],["ΚΑΝΑΠΕΣ","ΣΠΙΤΙ"],
@@ -307,6 +258,12 @@
   var LETTERS = "Α,Β,Γ,Δ,Ε,Ζ,Η,Θ,Ι,Κ,Λ,Μ,Ν,Ξ,Ο,Π,Ρ,Σ,Τ,Υ,Φ,Χ,Ψ,Ω".split(",");
 
   var state = { secret:"", category:"—", hits:new Set(), misses:new Set(), lives:6, over:false };
+  var BEST_KEY = "hangman-best-streak";
+  var streak = 0, best = Number(Hub.store.get(BEST_KEY)) || 0;
+  var deck = []; // ανακατεμένες λέξεις, ώστε καμία να μην ξαναβγαίνει πριν περάσουν όλες
+
+  // Λατινικό γράμμα -> ελληνικό στο ίδιο πλήκτρο, αν ο παίκτης ξέχασε την αγγλική διάταξη.
+  var LATIN = {A:"Α",B:"Β",C:"Ψ",D:"Δ",E:"Ε",F:"Φ",G:"Γ",H:"Η",I:"Ι",J:"Ξ",K:"Κ",L:"Λ",M:"Μ",N:"Ν",O:"Ο",P:"Π",R:"Ρ",S:"Σ",T:"Τ",U:"Θ",V:"Ω",W:"Σ",X:"Χ",Y:"Υ",Z:"Ζ"};
 
   var ui = {
     word: byId("word"), keyboard: byId("keyboard"), message: byId("message"),
@@ -318,7 +275,7 @@
   function normalizeGreekLetter(ch){
     if(!ch) return "";
     var map = {"ά":"α","έ":"ε","ή":"η","ί":"ι","ό":"ο","ύ":"υ","ώ":"ω","ϊ":"ι","ΐ":"ι","ϋ":"υ","ΰ":"υ","ς":"σ"};
-    var low = ch.toLowerCase(); var repl = map[low] || low; return repl.toUpperCase();
+    var low = ch.toLowerCase(); var repl = map[low] || low; var up = repl.toUpperCase(); return LATIN[up] || up;
   }
   function syncStatus(){
     ui.category.textContent = state.category;
@@ -327,11 +284,17 @@
     ui.categoryTop.textContent = state.category;
     ui.livesTop.textContent = String(state.lives);
     ui.missesTop.textContent = String(state.misses.size);
+    byId("streak").textContent = byId("streakTop").textContent = String(streak);
+    byId("bestStreak").textContent = String(best);
   }
   function newGame(){
-    var pick = WORD_BANK[Math.floor(Math.random()*WORD_BANK.length)];
+    // Αν εγκαταλείψεις λέξη που έχεις ξεκινήσει, το σερί χάνεται.
+    if (!state.over && (state.hits.size || state.misses.size)) streak = 0;
+    if (!deck.length) deck = Hub.shuffle(WORD_BANK);
+    var pick = deck.pop();
     state.secret = pick[0]; state.category = pick[1];
     state.hits = new Set(); state.misses = new Set(); state.lives = 6; state.over = false;
+    byId("giveUpBtn").disabled = false;
 
     ui.message.textContent = "Βρες τη λέξη πριν χαθούν όλες οι ζωές!";
     ui.word.innerHTML = "";
@@ -388,7 +351,12 @@
     letters.forEach(function(ch){ if (!state.hits.has(ch)) done = false; }); return done;
   }
   function endGame(won){
+    if (state.over) return;
     state.over = true;
+    byId("giveUpBtn").disabled = true;
+    streak = won ? streak + 1 : 0;
+    if (streak > best){ best = streak; Hub.store.set(BEST_KEY, best); }
+    syncStatus();
     if (!won){
       $$(".slot", ui.word).forEach(function(slot){
         if (!slot.classList.contains("revealed")){
@@ -406,8 +374,12 @@
     return msgs[Math.floor(Math.random()*msgs.length)];
   }
   window.addEventListener("keydown", function(e){
-    if (e.repeat) return;
-    if (e.key === "Enter"){ if (state.over) newGame(); return; }
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Enter"){
+      // Αν έχει εστίαση κουμπί ή σύνδεσμος, το Enter ανήκει σε αυτό.
+      if (state.over && !e.target.closest("button:enabled, a")) newGame();
+      return;
+    }
     if (e.key && e.key.length === 1){
       var L = normalizeGreekLetter(e.key); if (LETTERS.indexOf(L) !== -1) play(L);
     }
@@ -415,9 +387,8 @@
   byId("newGameBtn").addEventListener("click", newGame, {passive:true});
   byId("giveUpBtn").addEventListener("click", function(){ endGame(false); }, {passive:true});
 
-  initTheme();
   newGame();
 })();
 </script>
 </body>
-</html>
+</html>

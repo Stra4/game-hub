@@ -4,20 +4,33 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Memory Game — Κάρτες</title>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="../assets/common.css" />
+<script src="../assets/common.js"></script>
 <style>
-  :root{--bg:#0e0f12;--text:#e5e7eb;--muted:#9ca3af;--panel:#131823;--b1:#243049;--acc:#60a5fa;--gap:12px}
-  *{box-sizing:border-box} html,body{height:100%}
-  body{margin:0;font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif;background:#0c0f15;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:14px;padding:14px}
-  header{width:100%;max-width:1100px;background:linear-gradient(180deg,#1a2130,#101521);border:1px solid #20283a;border-radius:14px;padding:10px}
+  :root{
+    --gap:12px;
+    --bg:#f3f5fb;--text:#1b2233;--muted:#55607a;--panel:#ffffff;--ctl:#f3f5fb;--line:#cbd3e6;
+    --btn:#e3e9f7;--front:#ffffff;--back1:#6f8fd8;--back2:#4a68b3;--track:#dbe2f1;--good:#15803d;
+  }
+  html[data-theme="dark"]{
+    --bg:#0c0f15;--text:#e5e7eb;--muted:#9ca3af;--panel:#151b28;--ctl:#0f1422;--line:#2c3756;
+    --btn:#2b3450;--front:#1f2740;--back1:#33406a;--back2:#1f2847;--track:#1b2340;--good:#34d399;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;align-items:center;gap:14px;padding:14px}
+  header{width:100%;max-width:1100px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px}
   .top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
   .brand{font-weight:700;display:flex;align-items:center;gap:8px}
   .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-  .controls > *{background:#0f1422;border:1px solid #202a42;color:var(--text);padding:8px 10px;border-radius:10px}
+  .controls > *{background:var(--ctl);border:1px solid var(--line);color:var(--text);padding:8px 10px;border-radius:10px}
   select,button,input{font:inherit}
-  button{cursor:pointer;background:linear-gradient(180deg,#2b3450,#212941);border:1px solid #3a4770;border-radius:10px}
-  .stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;background:#0f1422;border:1px solid #202a42;border-radius:10px;padding:8px 10px;color:var(--muted)}
+  select{background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:8px;padding:4px}
+  button, .controls > button{cursor:pointer;background:var(--btn);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+  #cellReset{padding:2px 8px}
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;background:var(--ctl);border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:var(--muted)}
   .stats b{color:var(--text)}
-  main{width:100%;max-width:1100px;display:grid;place-items:center}
+  main{width:100%;max-width:1100px}
   /* ===== BOARD ===== */
   #board{
     --cols:4;               /* γεμίζει από JS ανά δυσκολία */
@@ -25,43 +38,47 @@
     position:relative; width:100%;
     display:grid; gap:var(--gap);
     grid-template-columns:repeat(var(--cols), var(--cell));
-    justify-content:center; padding:8px; margin-top:10px; transition:padding-top .2s ease;
+    justify-content:center; padding:56px 0 8px; /* ο χώρος της μπάρας είναι σταθερός, για να μη μετακινούνται οι κάρτες */
   }
-  #board.withPreview{padding-top:56px}
 
   .card{
-    width:var(--cell); aspect-ratio:3/4; border-radius:14px; outline:none; cursor:pointer; touch-action:manipulation;
+    width:var(--cell); aspect-ratio:3/4; border-radius:14px; padding:0; cursor:pointer; touch-action:manipulation;
     perspective:1000px; position:relative;
-    border:1px solid #2c3756; background:#1b2133;
+    border:0; background:none;
   }
   .inner{position:absolute; inset:0; border-radius:inherit; transform-style:preserve-3d; transition:transform .55s cubic-bezier(.2,.7,.1,1)}
   .face{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; backface-visibility:hidden; border-radius:inherit}
-  .front{background:radial-gradient(120% 120% at 30% 30%, #1f2740, #141a2a); border:1px solid #2a3557; transform:rotateY(180deg)}
-  .back {background:linear-gradient(180deg,#242b43,#171c2d); border:1px solid #2f375c}
+  .front{background:var(--front); border:1px solid var(--line); transform:rotateY(180deg)}
+  .back {background:linear-gradient(160deg,var(--back1),var(--back2)); border:1px solid var(--line)}
   .card.flipped .inner{transform:rotateY(180deg)}
-  .emoji{font-size:clamp(18px, calc(var(--cell)*.42), 40px); line-height:1}
-  .card.matched{pointer-events:none; box-shadow:0 0 0 2px #34d399 inset}
+  .emoji{font-size:calc(var(--cell)*.5); line-height:1}
+  .card.matched{cursor:default}
+  .card.matched .front{border:3px solid var(--good)}
   /* ===== PREVIEW BAR (πάνω) ===== */
-  .previewBar{position:absolute; left:8px; right:8px; top:8px; display:none; align-items:center; gap:8px; background:#0f1422cc; border:1px solid #2b3558; border-radius:10px; padding:8px 10px}
+  .previewBar{position:absolute; left:0; right:0; top:4px; display:none; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 10px}
   .previewBar.show{display:flex}
-  .progress{flex:1; height:6px; background:#1b2340; border:1px solid #28345a; border-radius:999px; overflow:hidden}
+  .progress{flex:1; height:6px; background:var(--track); border-radius:999px; overflow:hidden}
   .progress > span{display:block; height:100%; width:var(--w,100%); background:linear-gradient(90deg,#60a5fa,#34d399)}
   /* ===== WIN POPUP ===== */
-  dialog.win{border:none;border-radius:16px;background:#121622;color:var(--text);padding:16px;width:min(520px,94vw)}
+  dialog.win{border:none;border-radius:16px;background:var(--panel);color:var(--text);padding:16px;width:min(520px,94vw)}
   dialog.win::backdrop{background:rgba(0,0,0,.55)}
   .win .actions{display:flex;gap:10px;justify-content:center;margin-top:10px}
-  footer{color:var(--muted);font-size:13px}
-  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .sr-only:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 
   /* mobile */
-  @media (max-width:520px){ :root{--gap:10px} .emoji{font-size:clamp(16px, calc(var(--cell)*.38), 36px)} }
+  @media (max-width:520px){
+    :root{--gap:8px}
+    .controls{font-size:14px}
+    .controls > *{padding:5px 8px}
+    #cellSlider{width:110px !important}
+  }
 </style>
 </head>
 <body>
   <a class="sr-only" href="#board">Μετάβαση στο ταμπλό</a>
   <header>
     <div class="top">
-      <div class="brand">🧠🃏 <span>Memory Game</span></div>
+      <div class="brand"><a class="hub-link" href="../index.html">← Παιχνίδια</a> 🃏 <span>Memory Game</span></div>
       <div class="controls">
         <label>Θέμα:
           <select id="theme">
@@ -92,10 +109,11 @@
         <label title="Μέγεθος τετραγώνου (px)">
           Μέγεθος: <span id="cellVal">100px</span>
           <input id="cellSlider" type="range" min="60" max="160" value="100" step="2" style="width:160px;vertical-align:middle" />
-          <button id="cellReset" type="button">↺</button>
+          <button id="cellReset" type="button" aria-label="Επαναφορά μεγέθους">↺</button>
         </label>
 
         <button id="newGame">🔁 Νέο</button>
+        <button type="button" data-theme-toggle>Θέμα</button>
       </div>
       <div class="stats">
         <span>⏱️ Χρόνος: <b id="time">00:00</b></span>
@@ -107,7 +125,7 @@
   </header>
 
   <main>
-    <section id="board" role="grid" aria-label="Ταμπλό">
+    <section id="board" aria-label="Ταμπλό">
       <div id="previewBar" class="previewBar" aria-live="polite">
         <span id="previewMsg">Θυμήσου τις θέσεις…</span>
         <div class="progress"><span id="previewProg"></span></div>
@@ -118,14 +136,12 @@
   <dialog id="winDialog" class="win">
     <h3>🎉 Μπράβο! Ταίριαξες όλα τα ζευγάρια!</h3>
     <p><b>Χρόνος:</b> <span id="finalTime"></span> • <b>Κινήσεις:</b> <span id="finalMoves"></span></p>
-    <p id="bestNote" style="display:none;color:#34d399">Νέο καλύτερο σκορ! 🏆</p>
+    <p id="bestNote" style="display:none;color:var(--good)">Νέο καλύτερο σκορ! 🏆</p>
     <div class="actions">
       <button id="playAgain">Ξανά</button>
       <button id="closeWin">Κλείσιμο</button>
     </div>
   </dialog>
-
-  <footer>φτιαγμένο με HTML + CSS + JS · mobile-friendly ✔️</footer>
 
 <script>
 (() => {
@@ -133,20 +149,20 @@
 
 /* ===== DATA ===== */
 const THEMES = {
-  animals:["🐶","🐱","🦊","🐻","🐼","🐨","🐵","🐯","🦁","🐷","🐸","🐰","🦄","🐔","🐙","🦉","🐝","🐢","🦓","🦒","🐞","🐧","🦆","🦊"],
-  fruits: ["🍎","🍐","🍊","🍋","🍌","🍉","🍇","🍓","🫐","🍒","🍍","🥥","🥝","🍑","🍈","🍅","🌶️","🍆","🥕","🌽","🥔","🥭","🍋","🍏"],
+  animals:["🐶","🐱","🦊","🐻","🐼","🐨","🐵","🐯","🦁","🐷","🐸","🐰","🦄","🐔","🐙","🦉","🐝","🐢","🦓","🦒","🐞","🐧","🦆","🐳"],
+  fruits: ["🍎","🍐","🍊","🍋","🍌","🍉","🍇","🍓","🫐","🍒","🍍","🥥","🥝","🍑","🍈","🍅","🌶️","🍆","🥕","🌽","🥔","🥭","🥑","🍏"],
   shapes: ["🔴","🟠","🟡","🟢","🔵","🟣","🟤","⚫","⚪","🔺","🔻","🔷","🔶","⬛","🟧","🟪","⬜","🔲","🔳","🟥","🟩","🟦","🔸","🔹"]
 };
 const DIFF = { easy:{cols:4,rows:3,baseCell:110}, medium:{cols:4,rows:4,baseCell:100}, hard:{cols:6,rows:4,baseCell:86} };
 const PREV = { easy:3, medium:5, hard:7 };
 
 /* ===== UTILS ===== */
+const { store, shuffle } = Hub;
 const $ = s => document.querySelector(s);
 const board = $("#board");
 const fmt = n => String(n).padStart(2,"0");
 const timeStr = ms => { const s=Math.floor(ms/1000); return `${fmt(Math.floor(s/60))}:${fmt(s%60)}`; };
-function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
-function pairs(theme, n){ const pool=[...THEMES[theme]]; shuffle(pool); const pick=pool.slice(0,n); return shuffle([...pick,...pick]); }
+function pairs(theme, n){ const pick=shuffle(THEMES[theme]).slice(0,n); return shuffle([...pick,...pick]); }
 const bestKey = (t,d)=>`mem-best-${t}-${d}`;
 const cellKey = d => `mem-cell-${d}`;
 
@@ -155,23 +171,19 @@ let state = {
   theme:'animals', difficulty:'medium',
   deck:[], first:null, lock:false,
   moves:0, matches:0, totalPairs:0,
-  started:false, t0:0, timerId:null, prevId:null
+  t0:0, timerId:null, prevId:null, flipId:null
 };
 
 /* ===== RENDER ===== */
 function build(){
   // reset
-  clearInterval(state.timerId); clearInterval(state.prevId);
+  clearInterval(state.timerId); clearInterval(state.prevId); clearTimeout(state.flipId);
   $("#time").textContent="00:00"; $("#moves").textContent="0"; $("#pairs").textContent="0";
-  state = { ...state, deck:[], first:null, lock:false, moves:0, matches:0, totalPairs:0, started:false, t0:0, timerId:null, prevId:null };
+  state = { ...state, deck:[], first:null, lock:false, moves:0, matches:0, totalPairs:0, t0:0, timerId:null, prevId:null, flipId:null };
 
   // grid
-  const {cols,rows,baseCell} = DIFF[state.difficulty];
-  board.style.setProperty('--cols', cols);
-
-  // cell size from storage (clamped to width)
-  const wanted = Number(localStorage.getItem(cellKey(state.difficulty))) || baseCell;
-  applyCellSize(wanted);
+  const {cols,rows} = DIFF[state.difficulty];
+  applyCellSize(wantedCellSize());
 
   // deck
   state.totalPairs = (cols*rows)/2;
@@ -181,27 +193,26 @@ function build(){
   [...board.querySelectorAll('.card')].forEach(n=>n.remove());
 
   // create
-  let i=0;
-  for(let r=0;r<rows;r++){
-    for(let c=0;c<cols;c++){
-      const emoji = state.deck[i++];
-      const btn = document.createElement('button');
-      btn.className='card';
-      btn.innerHTML = `<div class="inner">
-        <div class="face front"><span class="emoji">${emoji}</span></div>
-        <div class="face back"></div>
-      </div>`;
-      btn.dataset.symbol = emoji;
-      btn.addEventListener('click', onPick, {passive:true});
-      board.appendChild(btn);
-    }
-  }
+  state.deck.forEach((emoji,i)=>{
+    const btn = document.createElement('button');
+    btn.type='button';
+    btn.className='card';
+    btn.innerHTML = `<div class="inner" aria-hidden="true">
+      <div class="face front"><span class="emoji">${emoji}</span></div>
+      <div class="face back"></div>
+    </div>`;
+    btn.dataset.symbol = emoji;
+    btn.dataset.number = i+1;
+    btn.addEventListener('click', onPick);
+    board.appendChild(btn);
+    unflip(btn);
+  });
   runPreview(); // ανοίγουν -> μετράει -> κλείνουν -> ξεκινά ο χρόνος
   loadBest();
 }
 
 function loadBest(){
-  const raw = localStorage.getItem(bestKey(state.theme,state.difficulty));
+  const raw = store.get(bestKey(state.theme,state.difficulty));
   try{ const o=JSON.parse(raw); $("#best").textContent = o?.pretty ?? "—"; }
   catch{ $("#best").textContent = raw ?? "—"; }
 }
@@ -215,9 +226,9 @@ function runPreview(){
 
   if(sec<=0){ start(); return; }
 
-  board.classList.add('withPreview'); bar.classList.add('show');
+  bar.classList.add('show');
   state.lock=true;
-  cards.forEach(c=>c.classList.add('flipped'));
+  cards.forEach(flip);
   let left=sec; msg.textContent=`Θυμήσου τις θέσεις • ${left}s`; prog.style.setProperty('--w','100%');
   const total=sec;
   clearInterval(state.prevId);
@@ -225,14 +236,14 @@ function runPreview(){
     left--; prog.style.setProperty('--w', `${Math.max(0,left/total)*100}%`);
     if(left<=0){
       clearInterval(state.prevId);
-      bar.classList.remove('show'); board.classList.remove('withPreview');
-      cards.forEach(c=>c.classList.remove('flipped'));
+      bar.classList.remove('show');
+      cards.forEach(unflip);
       start();
     }else{ msg.textContent=`Θυμήσου τις θέσεις • ${left}s`; }
   },1000);
 }
 function start(){
-  state.lock=false; state.started=true; state.t0=performance.now();
+  state.lock=false; state.t0=performance.now();
   clearInterval(state.timerId);
   state.timerId=setInterval(()=>$("#time").textContent=timeStr(performance.now()-state.t0),200);
 }
@@ -245,20 +256,20 @@ function onPick(e){
   flip(card);
   if(!state.first){ state.first=card; return; }
 
-  const second = card;
+  const first = state.first, second = card;
   state.lock=true; state.moves++; $("#moves").textContent=state.moves;
 
-  if(state.first.dataset.symbol === second.dataset.symbol){
+  if(first.dataset.symbol === second.dataset.symbol){
     // match
-    [state.first, second].forEach(c=>{ c.classList.add('matched'); });
+    [first, second].forEach(c=>c.classList.add('matched'));
     state.first=null; state.lock=false; state.matches++; $("#pairs").textContent=state.matches;
     if(state.matches===state.totalPairs) finish();
   }else{
-    setTimeout(()=>{ unflip(state.first); unflip(second); state.first=null; state.lock=false; },650);
+    state.flipId=setTimeout(()=>{ unflip(first); unflip(second); state.first=null; state.lock=false; },650);
   }
 }
-const flip = c=>c.classList.add('flipped');
-const unflip = c=>c.classList.remove('flipped');
+function flip(c){ c.classList.add('flipped'); c.setAttribute('aria-label', `Κάρτα ${c.dataset.number}: ${c.dataset.symbol}`); }
+function unflip(c){ c.classList.remove('flipped'); c.setAttribute('aria-label', `Κάρτα ${c.dataset.number}: κλειστή`); }
 
 /* ===== END ===== */
 function finish(){
@@ -269,30 +280,34 @@ function finish(){
   $("#finalMoves").textContent = String(state.moves);
 
   const k = bestKey(state.theme,state.difficulty);
-  let best=false; const raw=localStorage.getItem(k);
-  if(!raw) best=true;
-  else{ try{ const o=JSON.parse(raw); best = (elapsed<o.ms) || (elapsed===o.ms && state.moves<o.moves); }catch{} }
-  if(best){ localStorage.setItem(k, JSON.stringify({pretty,ms:elapsed,moves:state.moves})); $("#bestNote").style.display=''; }
+  let prev=null; try{ prev=JSON.parse(store.get(k)); }catch{ /* χαλασμένη εγγραφή: την αντικαθιστούμε */ }
+  const best = !Number.isFinite(prev?.ms) || elapsed<prev.ms || (elapsed===prev.ms && state.moves<prev.moves);
+  if(best){ store.set(k, JSON.stringify({pretty,ms:elapsed,moves:state.moves})); $("#bestNote").style.display=''; }
   else $("#bestNote").style.display='none';
   loadBest();
 
-  const dlg=$("#winDialog"); try{ dlg.showModal(); }catch{ dlg.style.display='block'; }
+  $("#winDialog").showModal();
 }
 $("#playAgain").addEventListener('click',()=>{ $("#winDialog").close(); newGame(); });
 $("#closeWin").addEventListener('click',()=>$("#winDialog").close());
 
 /* ===== CELL SIZE (square size) ===== */
-function applyCellSize(px){
-  // clamp ώστε να χωράει σε πλάτος
-  const cols = DIFF[state.difficulty].cols;
-  const gap = parseFloat(getComputedStyle(board).getPropertyValue('--gap'))||12;
-  const maxByWidth = Math.floor((board.clientWidth - gap*(cols-1)) / cols);
-  const clamped = Math.max(60, Math.min(px, maxByWidth));
-  board.style.setProperty('--cell', clamped+'px');
-  $("#cellSlider").value = clamped;
-  $("#cellVal").textContent = clamped+'px';
+function wantedCellSize(){
+  return Number(store.get(cellKey(state.difficulty))) || DIFF[state.difficulty].baseCell;
 }
-function saveCellSize(px){ localStorage.setItem(cellKey(state.difficulty), String(px)); }
+function applyCellSize(px){
+  const {cols,rows} = DIFF[state.difficulty];
+  const gap = parseFloat(getComputedStyle(board).columnGap) || 0;
+  const fit = n => Math.floor((board.clientWidth - gap*(n-1)) / n);
+  // Αν οι στήλες δεν χωράνε (π.χ. 6×4 σε κινητό), γυρνάμε το ταμπλό όρθιο.
+  const useCols = fit(cols) < 60 ? Math.min(cols,rows) : cols;
+  const size = Math.min(Math.max(60, px), fit(useCols));
+  board.style.setProperty('--cols', useCols);
+  board.style.setProperty('--cell', size+'px');
+  $("#cellSlider").value = size;
+  $("#cellVal").textContent = size+'px';
+}
+function saveCellSize(px){ store.set(cellKey(state.difficulty), String(px)); }
 
 /* ===== CONTROLS ===== */
 function newGame(){
@@ -309,19 +324,15 @@ $("#previewSec").addEventListener('change', newGame);
 $("#cellSlider").addEventListener('input', e=>applyCellSize(Number(e.target.value)));
 $("#cellSlider").addEventListener('change', e=>saveCellSize(Number(e.target.value)));
 $("#cellReset").addEventListener('click', ()=>{
-  localStorage.removeItem(cellKey(state.difficulty));
+  store.remove(cellKey(state.difficulty));
   applyCellSize(DIFF[state.difficulty].baseCell);
 });
 
 // re-clamp on resize
-window.addEventListener('resize', ()=>applyCellSize(Number(localStorage.getItem(cellKey(state.difficulty))||DIFF[state.difficulty].baseCell)));
+window.addEventListener('resize', ()=>applyCellSize(wantedCellSize()));
 
 /* ===== INIT ===== */
-function init(){
-  // default selections already set
-  newGame();
-}
-init();
+newGame();
 
 })();
 </script>

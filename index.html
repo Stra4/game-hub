@@ -2,76 +2,125 @@
 <html lang="el">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Έξι μικρά παιχνίδια στα ελληνικά: κρεμάλα, παζλ, τρίλιζα, memory, λαβύρινθος και μπερδεμένες λέξεις." />
   <title>Game Hub</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="assets/common.css" />
+  <script src="assets/common.js"></script>
   <style>
-    body {
-      font-family: 'Segoe UI', sans-serif;
-      background: linear-gradient(to bottom right, #1e3c72, #2a5298);
-      color: white;
-      text-align: center;
-      margin: 0;
-      padding: 0;
+    :root{ --bg1:#e8effc; --bg2:#cfdcf6; --card:#ffffff; --text:#14213d; --muted:#4a5a7d; --border:#c3d0ea; --accent:#2a5298 }
+    html[data-theme="dark"]{ --bg1:#1e3c72; --bg2:#162c57; --card:#ffffff17; --text:#ffffff; --muted:#c8d5ef; --border:#ffffff3d; --accent:#9cc2ff }
+    *{ box-sizing:border-box }
+    body{
+      margin:0; min-height:100vh; color:var(--text);
+      font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+      background:linear-gradient(to bottom right, var(--bg1), var(--bg2)) fixed;
     }
-
-    .container {
-      padding: 40px 20px;
-      max-width: 800px;
-      margin: 0 auto;
+    .container{ max-width:960px; margin:0 auto; padding:24px 20px 40px }
+    header{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:28px }
+    h1{ margin:0; font-size:clamp(1.7em, 6vw, 2.4em) }
+    header button{
+      font:inherit; font-size:14px; cursor:pointer; white-space:nowrap; min-height:40px; padding:8px 14px;
+      color:inherit; background:var(--card); border:1px solid var(--border); border-radius:10px;
     }
-
-    h1 {
-      font-size: 2.5em;
-      margin-bottom: 30px;
+    .games{ list-style:none; margin:0; padding:0; display:grid; gap:16px; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)) }
+    .game{
+      display:grid; grid-template-columns:auto 1fr; column-gap:14px; align-items:center; height:100%;
+      padding:18px; color:inherit; text-decoration:none;
+      background:var(--card); border:1px solid var(--border); border-radius:14px;
+      transition:transform .15s ease, border-color .15s ease;
     }
-
-    .button-grid {
-      display: flex;
-      flex-direction: column;
-      gap: 15px;
-    }
-
-    .game-button {
-      background-color: #ffffff22;
-      color: white;
-      padding: 16px 24px;
-      border: 2px solid white;
-      border-radius: 10px;
-      text-decoration: none;
-      font-size: 1.2em;
-      transition: all 0.3s ease;
-    }
-
-    .game-button:hover {
-      background-color: white;
-      color: #2a5298;
-      transform: scale(1.05);
-    }
-
-    @media (min-width: 600px) {
-      .button-grid {
-        flex-direction: row;
-        flex-wrap: wrap;
-        justify-content: center;
-      }
-
-      .game-button {
-        min-width: 160px;
-      }
-    }
+    .game:hover{ transform:translateY(-3px); border-color:var(--accent) }
+    .icon{ font-size:2.2em; line-height:1 }
+    .name{ display:block; font-size:1.15em; font-weight:700 }
+    .desc{ display:block; margin-top:2px; font-size:.92em; color:var(--muted) }
+    .record{ display:block; margin-top:6px; font-size:.88em; font-weight:600; color:var(--accent) }
+    .record:empty{ display:none }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>🎮 Game Hub</h1>
-    <div class="button-grid">
-      <a href="games/hangman.html" class="game-button">Κρεμάλα</a>
-      <a href="games/puzzle.html" class="game-button">Παζλ</a>
-      <a href="games/tictactoe.html" class="game-button">Τρίλιζα</a>
-      <a href="games/memory.html" class="game-button">Memory Game</a>
-      <a href="games/maze.html" class="game-button">Λαβύρινθος</a>
-      <a href="games/scramble.html" class="game-button">Μπερδεμένες Λέξεις</a>
-    </div>
+    <header>
+      <h1>🎮 Game Hub</h1>
+      <button type="button" data-theme-toggle>Θέμα</button>
+    </header>
+    <main>
+      <ul class="games">
+        <li><a class="game" href="games/hangman.html">
+          <span class="icon" aria-hidden="true">🔤</span>
+          <span><span class="name">Κρεμάλα</span><span class="desc">Βρες τη λέξη πριν χαθούν οι ζωές</span><span class="record" data-record="hangman"></span></span>
+        </a></li>
+        <li><a class="game" href="games/puzzle.html">
+          <span class="icon" aria-hidden="true">🧩</span>
+          <span><span class="name">Παζλ</span><span class="desc">Με τυχαία ή δική σου εικόνα</span><span class="record" data-record="puzzle"></span></span>
+        </a></li>
+        <li><a class="game" href="games/tictactoe.html">
+          <span class="icon" aria-hidden="true">⭕</span>
+          <span><span class="name">Τρίλιζα</span><span class="desc">Με φίλο ή με τον υπολογιστή</span></span>
+        </a></li>
+        <li><a class="game" href="games/memory.html">
+          <span class="icon" aria-hidden="true">🃏</span>
+          <span><span class="name">Memory Game</span><span class="desc">Ταίριαξε όλα τα ζευγάρια</span><span class="record" data-record="memory"></span></span>
+        </a></li>
+        <li><a class="game" href="games/maze.html">
+          <span class="icon" aria-hidden="true">🌀</span>
+          <span><span class="name">Λαβύρινθος</span><span class="desc">Βρες την έξοδο με τον χρόνο να τρέχει</span><span class="record" data-record="maze"></span></span>
+        </a></li>
+        <li><a class="game" href="games/scramble.html">
+          <span class="icon" aria-hidden="true">🔀</span>
+          <span><span class="name">Μπερδεμένες Λέξεις</span><span class="desc">Βάλε τα γράμματα στη σειρά</span><span class="record" data-record="scramble"></span></span>
+        </a></li>
+      </ul>
+    </main>
   </div>
+  <script>
+    (() => {
+      const LEVELS = [['hard', 'Δύσκολο'], ['medium', 'Μεσαίο'], ['easy', 'Εύκολο']];
+      const { store } = Hub;
+      const clock = (ms) => {
+        const s = Math.floor(ms / 1000);
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      };
+
+      // Κάθε συνάρτηση δίνει το ρεκόρ στο δυσκολότερο επίπεδο που έχει παιχτεί.
+      const records = {
+        hangman() {
+          const n = Number(store.get('hangman-best-streak'));
+          return n ? `Σερί: ${n}` : '';
+        },
+        puzzle() {
+          const size = [5, 4, 3].find((n) => Number(store.get(`puzzle-best-${n}`)));
+          return size ? `${size}×${size}: ${store.get(`puzzle-best-${size}`)} κινήσεις` : '';
+        },
+        memory() {
+          for (const [key, label] of LEVELS) {
+            const times = ['animals', 'fruits', 'shapes'].map((t) => {
+              try { return JSON.parse(store.get(`mem-best-${t}-${key}`))?.ms; } catch { return null; }
+            }).filter(Number.isFinite);
+            if (times.length) return `${label}: ${clock(Math.min(...times))}`;
+          }
+          return '';
+        },
+        maze() {
+          for (const [key, label] of LEVELS) {
+            const ms = Number(store.get(`maze-best-${key}`));
+            if (ms) return `${label}: ${clock(ms)}`;
+          }
+          return '';
+        },
+        scramble() {
+          const n = Number(store.get('ws_best_vanilla'));
+          return n ? `Σκορ: ${n}` : '';
+        },
+      };
+      const show = () => document.querySelectorAll('[data-record]').forEach((el) => {
+        const text = records[el.dataset.record]();
+        el.textContent = text ? `🏆 ${text}` : '';
+      });
+      // pageshow: ενημερώνεται και όταν γυρνάς με το «πίσω» του browser
+      window.addEventListener('pageshow', show);
+    })();
+  </script>
 </body>
 </html>

@@ -2,72 +2,77 @@
 <html lang="el">
 <head>
   <meta charset="UTF-8" />
-  <title>Maze Mini Game (Difficulty + Timer)</title>
+  <title>Λαβύρινθος</title>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../assets/common.css" />
+  <script src="../assets/common.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <style>
     :root { --border:#444; }
     *{box-sizing:border-box}
     body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;transition:background .3s,color .3s}
-    body.light{background:#f7f7f7;color:#222}
-    body.dark{background:#0f0f10;color:#eee}
-    header{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:color-mix(in srgb,currentColor 6%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid color-mix(in srgb,var(--border) 30%,transparent)}
+    html[data-theme="light"] body{background:#f7f7f7;color:#222}
+    html[data-theme="dark"]{--border:#8a8a92}
+    html[data-theme="dark"] body{background:#0f0f10;color:#eee}
+    header{position:sticky;flex-wrap:wrap;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:color-mix(in srgb,currentColor 6%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid color-mix(in srgb,var(--border) 30%,transparent)}
     .title{font-weight:600}
     .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
     button,select{
       padding:6px 12px;border-radius:10px;border:1px solid #666;background:#fff;color:#111;cursor:pointer;transition:transform .06s ease,background .2s
     }
     button:active{transform:translateY(1px)}
-    body.dark button, body.dark select{background:#2a2a2d;color:#eee;border-color:#aaa}
+    html[data-theme="dark"] button, html[data-theme="dark"] select{background:#2a2a2d;color:#eee;border-color:#aaa}
     .stat{font-variant-numeric:tabular-nums}
     main{padding:12px 14px 22px}
     .hint{text-align:center;opacity:.8;font-size:.95rem;margin-top:10px}
     #maze-wrap{display:grid;place-items:center;margin:12px auto 4px;width:min(92vw,900px)}
-    #maze{display:grid;border:2px solid var(--border);border-radius:12px;overflow:hidden;touch-action:none;background:color-mix(in srgb,currentColor 3%,transparent)}
+    #maze{position:relative;box-sizing:content-box;display:grid;border:2px solid var(--border);border-radius:6px;overflow:hidden;touch-action:none;background:color-mix(in srgb,currentColor 3%,transparent)}
     .cell{position:relative}
     .wall-top{border-top:2px solid var(--border)}
     .wall-right{border-right:2px solid var(--border)}
     .wall-bottom{border-bottom:2px solid var(--border)}
     .wall-left{border-left:2px solid var(--border)}
     .goal{background:color-mix(in srgb,lime 30%,transparent)}
-    .player{position:absolute;inset:18%;border-radius:50%;background:#1e90ff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+    .player{position:absolute;left:0;top:0;padding:var(--pad);transition:transform .08s linear}
+    .player::before{content:"";display:block;width:100%;height:100%;border-radius:50%;background:#1e90ff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
     #winMsg{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6);color:#fff;text-align:center;padding:20px}
     #winMsg.active{display:flex}
     .win-card{background:#fff;color:#111;padding:16px 18px;border-radius:14px;max-width:90vw;border:1px solid #ddd}
-    body.dark .win-card{background:#222326;color:#eee;border-color:#3a3b3f}
+    html[data-theme="dark"] .win-card{background:#222326;color:#eee;border-color:#3a3b3f}
     @media (max-width:380px){.title{font-size:.95rem} button,select{padding:6px 10px}}
   </style>
 </head>
-<body class="light">
+<body>
   <header>
-    <div class="title">🧩 Maze Mini Game</div>
+    <div class="actions"><a class="hub-link" href="../index.html">← Παιχνίδια</a><span class="title">🌀 Λαβύρινθος</span></div>
     <div class="actions">
       <label for="difficulty" style="opacity:.8">Δυσκολία:</label>
-      <select id="difficulty" aria-label="difficulty">
-        <option value="easy">Easy (9×9)</option>
-        <option value="medium" selected>Medium (11×11)</option>
-        <option value="hard">Hard (15×15)</option>
+      <select id="difficulty" aria-label="Δυσκολία">
+        <option value="easy">Εύκολο (9×9)</option>
+        <option value="medium" selected>Μεσαίο (11×11)</option>
+        <option value="hard">Δύσκολο (15×15)</option>
       </select>
 
       <span class="stat">⏱ <span id="time">00:00.000</span></span>
       <span class="stat" id="bestWrap" style="display:none">• 🏆 <span id="best">—</span></span>
 
-      <button id="themeBtn" aria-label="toggle theme">🌙 Dark</button>
-      <button id="newBtn" aria-label="new maze">🔄 Νέο</button>
+      <button type="button" data-theme-toggle>Θέμα</button>
+      <button id="newBtn">🔄 Νέο</button>
     </div>
   </header>
 
   <main>
     <div id="maze-wrap">
-      <div id="maze" aria-label="maze board"></div>
+      <div id="maze" role="img" aria-label="Λαβύρινθος"></div>
     </div>
-    <p class="hint">Βελάκια στο πληκτρολόγιο ή swipe στο κινητό. Ξεκινά το χρονόμετρο στην πρώτη κίνηση. Κρατάμε «best time» ανά δυσκολία.</p>
+    <p class="hint">Βελάκια ή WASD στο πληκτρολόγιο. Στο κινητό σύρε το δάχτυλο χωρίς να το σηκώσεις. Ο χρόνος ξεκινά στην πρώτη κίνηση.</p>
   </main>
 
-  <div id="winMsg">
+  <div id="winMsg" role="dialog" aria-modal="true" aria-label="Τέλος παιχνιδιού">
     <div class="win-card">
       <div style="font-weight:700;font-size:1.1rem;">🎉 Μπράβο! Βρήκες την έξοδο!</div>
       <div style="margin-top:6px">Χρόνος σου: <span class="stat" id="finalTime">00:00.000</span></div>
-      <div style="margin-top:6px">Καλύτερος χρόνος (<span id="levelLabel">Medium</span>): <span class="stat" id="finalBest">—</span></div>
+      <div style="margin-top:6px">Καλύτερος χρόνος (<span id="levelLabel">Μεσαίο</span>): <span class="stat" id="finalBest">—</span></div>
       <div style="margin-top:10px;display:flex;gap:8px;justify-content:center">
         <button id="againBtn">Παίξε ξανά</button>
         <button id="closeWinBtn">Κλείσιμο</button>
@@ -80,7 +85,6 @@
 const mazeWrap = document.getElementById("maze-wrap");
 const mazeEl   = document.getElementById("maze");
 const winMsg   = document.getElementById("winMsg");
-const themeBtn = document.getElementById("themeBtn");
 const newBtn   = document.getElementById("newBtn");
 const againBtn = document.getElementById("againBtn");
 const closeWinBtn = document.getElementById("closeWinBtn");
@@ -93,25 +97,20 @@ const finalBestEl = document.getElementById("finalBest");
 const levelLabel = document.getElementById("levelLabel");
 
 /* ---------- State ---------- */
-let rows=11, cols=11, grid, player, goal;
+let rows=11, cols=11, grid, player, goal, playerEl, cellSize=0;
 let started=false, finished=false;
 let startTs=0, rafId=null, elapsed=0;
 
 const idx = (r,c) => r*cols + c;
 
 const LEVELS = {
-  easy:   {r:9,  c:9,  label:"Easy"},
-  medium: {r:11, c:11, label:"Medium"},
-  hard:   {r:15, c:15, label:"Hard"},
+  easy:   {r:9,  c:9,  label:"Εύκολο"},
+  medium: {r:11, c:11, label:"Μεσαίο"},
+  hard:   {r:15, c:15, label:"Δύσκολο"},
 };
 
 function levelKey(){ return difficultySel.value || "medium"; }
 function levelConf(){ return LEVELS[levelKey()]; }
-
-function pickDefaultSizeByLevel() {
-  const {r,c} = levelConf();
-  return { r, c };
-}
 
 /* ---------- Maze Generation ---------- */
 function generateMaze(r,c){
@@ -139,27 +138,32 @@ function generateMaze(r,c){
       current=stack.pop();
     }
   }
-  grid.forEach(c=>c.visited=false);
 }
 
 /* ---------- Layout: always fits screen ---------- */
 function layoutGrid(){
   const wrapRect = mazeWrap.getBoundingClientRect();
   const availW = Math.min(wrapRect.width, window.innerWidth*0.92);
-  const availH = Math.min(window.innerHeight*0.78, window.innerHeight-120);
+  const availH = window.innerHeight - mazeWrap.getBoundingClientRect().top - window.scrollY - 60;
   const squareSize = Math.floor(Math.max(180, Math.min(availW, availH)));
   const maxDim = Math.max(rows, cols);
-  const cell = Math.max(8, Math.floor(squareSize / maxDim));
+  const cell = cellSize = Math.max(8, Math.floor((squareSize - 4) / maxDim)); // 4px: το περίγραμμα
   mazeEl.style.width  = `${cell * cols}px`;
   mazeEl.style.height = `${cell * rows}px`;
   mazeEl.style.gridTemplateColumns = `repeat(${cols}, ${cell}px)`;
   mazeEl.style.gridAutoRows = `${cell}px`;
+  playerEl.style.width = playerEl.style.height = `${cell}px`;
+  playerEl.style.setProperty("--pad", `${Math.round(cell*0.2)}px`);
+  placePlayer();
+}
+
+function placePlayer(){
+  playerEl.style.transform = `translate(${player.c*cellSize}px, ${player.r*cellSize}px)`;
 }
 
 function drawMaze(){
   mazeEl.innerHTML="";
-  layoutGrid();
-  grid.forEach((cellObj,i)=>{
+  grid.forEach(cellObj=>{
     const div=document.createElement("div");
     div.className="cell";
     if(cellObj.walls[0]) div.classList.add("wall-top");
@@ -167,11 +171,12 @@ function drawMaze(){
     if(cellObj.walls[2]) div.classList.add("wall-bottom");
     if(cellObj.walls[3]) div.classList.add("wall-left");
     if(cellObj.r===goal.r && cellObj.c===goal.c) div.classList.add("goal");
-    if(player.r===cellObj.r && player.c===cellObj.c){
-      const p=document.createElement("div"); p.className="player"; div.appendChild(p);
-    }
     mazeEl.appendChild(div);
   });
+  playerEl=document.createElement("div");
+  playerEl.className="player";
+  mazeEl.appendChild(playerEl);
+  layoutGrid();
 }
 
 /* ---------- Timer ---------- */
@@ -196,6 +201,7 @@ function startTimer(){
 function stopTimer(){
   if(!started || finished) return;
   finished=true;
+  elapsed = performance.now() - startTs;
   rafId && cancelAnimationFrame(rafId);
   timeEl.textContent = fmt(elapsed);
 }
@@ -203,7 +209,7 @@ function stopTimer(){
 /* ---------- Best Times (per level) ---------- */
 function bestKey(){ return `maze-best-${levelKey()}`; }
 function loadBest(){
-  const v = localStorage.getItem(bestKey());
+  const v = Hub.store.get(bestKey());
   if(v){
     bestWrap.style.display="inline";
     bestEl.textContent = fmt(Number(v));
@@ -214,17 +220,17 @@ function loadBest(){
 }
 function maybeUpdateBest(ms){
   const key = bestKey();
-  const prev = localStorage.getItem(key);
+  const prev = Hub.store.get(key);
   if(!prev || ms < Number(prev)){
-    localStorage.setItem(key, String(ms));
+    Hub.store.set(key, String(ms));
   }
   loadBest();
 }
 
 /* ---------- Game ---------- */
 function newGame(){
-  const sz = pickDefaultSizeByLevel();
-  generateMaze(sz.r, sz.c);
+  const { r, c } = levelConf();
+  generateMaze(r, c);
   player={r:0,c:0};
   goal={r:rows-1,c:cols-1};
   started=false; finished=false;
@@ -236,6 +242,7 @@ function newGame(){
 }
 
 function move(dir){ // 0 up, 1 right, 2 down, 3 left
+  if(finished) return;
   const {r,c}=player;
   const cell=grid[idx(r,c)];
   let nr=r, nc=c;
@@ -246,66 +253,57 @@ function move(dir){ // 0 up, 1 right, 2 down, 3 left
   if(nr===r && nc===c) return;
   if(!started) startTimer();
   player={r:nr,c:nc};
+  placePlayer();
   if(nr===goal.r && nc===goal.c){
     stopTimer();
     finalTimeEl.textContent = fmt(elapsed);
     maybeUpdateBest(elapsed);
     finalBestEl.textContent = bestEl.textContent || "—";
-    levelLabel.textContent = levelConf().label;
-    drawMaze();
     winMsg.classList.add("active");
-    return;
+    againBtn.focus();
   }
-  drawMaze();
 }
 
 /* ---------- Controls ---------- */
+const KEYS = {
+  ArrowUp:0, ArrowRight:1, ArrowDown:2, ArrowLeft:3,
+  KeyW:0, KeyD:1, KeyS:2, KeyA:3, // e.code: δουλεύει και με ελληνική διάταξη
+};
 document.addEventListener("keydown",e=>{
-  if(e.key==="ArrowUp")    { e.preventDefault(); move(0); }
-  if(e.key==="ArrowRight") { e.preventDefault(); move(1); }
-  if(e.key==="ArrowDown")  { e.preventDefault(); move(2); }
-  if(e.key==="ArrowLeft")  { e.preventDefault(); move(3); }
+  if(e.key==="Escape"){ winMsg.classList.remove("active"); return; }
+  if(e.ctrlKey || e.metaKey || e.altKey || e.target===difficultySel) return;
+  const dir = KEYS[e.code];
+  if(dir===undefined || finished) return;
+  e.preventDefault();
+  move(dir);
 });
 
+// Σύρσιμο: κάθε φορά που το δάχτυλο διανύει ένα βήμα, ο παίκτης προχωρά ένα κελί.
 let touchStart=null;
 mazeEl.addEventListener("touchstart",e=>{
   const t=e.touches[0]; touchStart={x:t.clientX,y:t.clientY};
 },{passive:true});
-mazeEl.addEventListener("touchend",e=>{
+mazeEl.addEventListener("touchmove",e=>{
   if(!touchStart) return;
-  const t=e.changedTouches[0];
+  const t=e.touches[0], step=Math.max(16, cellSize*0.8);
   const dx=t.clientX-touchStart.x, dy=t.clientY-touchStart.y;
-  const TH=28;
-  if(Math.abs(dx)>Math.abs(dy)){ if(dx>TH) move(1); else if(dx<-TH) move(3); }
-  else { if(dy>TH) move(2); else if(dy<-TH) move(0); }
-  touchStart=null;
-});
-
-/* ---------- Theme ---------- */
-function applySavedTheme(){
-  const saved=localStorage.getItem("maze-theme")||"light";
-  document.body.classList.remove("light","dark");
-  document.body.classList.add(saved);
-  themeBtn.textContent = saved==="light" ? "🌙 Dark" : "☀️ Light";
-}
-themeBtn.onclick=()=>{
-  const now=document.body.classList.contains("light")?"dark":"light";
-  document.body.classList.remove("light","dark");
-  document.body.classList.add(now);
-  localStorage.setItem("maze-theme",now);
-  themeBtn.textContent = now==="light" ? "🌙 Dark" : "☀️ Light";
-};
+  if(Math.max(Math.abs(dx),Math.abs(dy)) < step) return;
+  if(Math.abs(dx)>Math.abs(dy)) move(dx>0 ? 1 : 3);
+  else move(dy>0 ? 2 : 0);
+  touchStart={x:t.clientX,y:t.clientY};
+},{passive:true});
+mazeEl.addEventListener("touchend",()=>{ touchStart=null; });
+mazeEl.addEventListener("touchcancel",()=>{ touchStart=null; });
 
 /* ---------- Buttons & Events ---------- */
 newBtn.onclick = newGame;
-againBtn.onclick = ()=>{ winMsg.classList.remove("active"); newGame(); };
+againBtn.onclick = newGame;
 closeWinBtn.onclick = ()=> winMsg.classList.remove("active");
-difficultySel.onchange = ()=> newGame();
+difficultySel.onchange = newGame;
 
-window.addEventListener("resize", ()=> drawMaze());
+window.addEventListener("resize", layoutGrid);
 
 /* ---------- Init ---------- */
-applySavedTheme();
 newGame();
 </script>
 </body>

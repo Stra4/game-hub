@@ -2,334 +2,367 @@
 <html lang="el">
 <head>
   <meta charset="utf-8" />
-  <title>Puzzle (mobile friendly)</title>
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Παζλ</title>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../assets/common.css" />
+  <script src="../assets/common.js"></script>
   <style>
     :root{
-      --board-size: 480px; /* θα ρυθμιστεί από JS ανάλογα με την οθόνη */
-      --gap: 6px;
+      --gap:4px; --tile:80px; --n:3; /* --tile και --n ορίζονται από JS */
+      --bg:#f6f7fb; --text:#1b2233; --muted:#56607a; --panel:#e6e9f2; --slot:#d9deea; --line:#a9b2c9; --ctl:#fff;
+    }
+    html[data-theme="dark"]{
+      --bg:#10131b; --text:#e8ebf4; --muted:#a3adc4; --panel:#1b2030; --slot:#252c40; --line:#46506e; --ctl:#222940;
     }
     *{box-sizing:border-box}
     body{
-      font-family: Arial, Helvetica, sans-serif;
-      display:flex; flex-direction:column; align-items:center;
-      gap:14px; padding:16px; background:#f6f7fb;
+      margin:0; min-height:100vh; padding:12px; background:var(--bg); color:var(--text);
+      font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+      display:flex; flex-direction:column; align-items:center; gap:10px;
     }
-    .controls{display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:center}
-    .controls button{ padding:8px 12px; border-radius:10px; border:0; background:#4caf50; color:#fff; cursor:pointer}
-    .controls button.secondary{ background:#1976d2}
-    .controls select, .controls input[type=file]{ padding:6px }
-    .wrap{ display:flex; gap:18px; align-items:flex-start; width:100%; justify-content:center; flex-wrap:wrap }
-    .col{ display:flex; flex-direction:column; align-items:center }
-    .title{ font-weight:700; margin:6px 0 }
-    .grid{ display:grid; gap:var(--gap); background:#eef0f6; padding:var(--gap); border-radius:12px; box-shadow:0 6px 20px rgba(0,0,0,.06) }
-    #board, #pieces{ width:var(--board-size); touch-action: none; }
-    /* slots */
-    .slot{ background:#e4e7ef; border:1px dashed #b9c0d4; border-radius:8px; }
-    /* pieces */
+    header{ width:100%; max-width:1100px; display:flex; align-items:center; justify-content:space-between; gap:8px }
+    h1{ margin:0; font-size:20px }
+    .controls{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:center; font-size:14px }
+    button, select, .file{
+      font:inherit; font-size:14px; min-height:38px; padding:7px 12px; cursor:pointer;
+      color:var(--text); background:var(--ctl); border:1px solid var(--line); border-radius:10px;
+    }
+    .primary{ background:#2563eb; border-color:#2563eb; color:#fff }
+    .file{ display:inline-flex; align-items:center }
+    .file:focus-within{ outline:3px solid #60a5fa; outline-offset:2px }
+    .file input{ position:absolute; width:1px; height:1px; opacity:0 }
+    .status{ min-height:20px; margin:0; text-align:center; font-size:14px; color:var(--muted) }
+    .wrap{ display:flex; flex-wrap:wrap; gap:12px 20px; justify-content:center }
+    .title{ margin:0 0 4px; font-size:14px; font-weight:700; text-align:center }
+    .grid{
+      display:grid; gap:var(--gap); padding:var(--gap); border-radius:12px; background:var(--panel);
+      grid-template:repeat(var(--n), var(--tile)) / repeat(var(--n), var(--tile));
+    }
+    .slot{ position:relative; border-radius:6px; background:var(--slot); box-shadow:inset 0 0 0 1px var(--line); cursor:pointer }
+    #board.guide .slot{ background-image:linear-gradient(color-mix(in srgb, var(--slot) 65%, transparent) 0 100%), var(--img) }
+    .slot, .piece{ width:var(--tile); height:var(--tile) }
     .piece{
-      border:1px solid #c7ccda; border-radius:8px;
-      background-repeat:no-repeat; background-position:0 0;
-      touch-action: none; cursor:grab; user-select:none;
+      display:block; min-height:0; padding:0; border:0; border-radius:6px;
+      background-image:var(--img); background-repeat:no-repeat;
+      touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; cursor:grab;
     }
-    /* “αιωρούμενο” κομμάτι στο touch drag */
-    .drag-ghost{
-      position:fixed; z-index:9999; pointer-events:none; opacity:.9;
-      transform: translate(-50%, -50%);
-      box-shadow:0 10px 30px rgba(0,0,0,.2);
+    /* Κάθε κομμάτι/θέση ξέρει μόνο στήλη και γραμμή· το μέγεθος ακολουθεί το --tile */
+    .piece{
+      background-size:calc(var(--n) * var(--tile)) calc(var(--n) * var(--tile));
+      background-position:calc(var(--c) * var(--tile) * -1) calc(var(--r) * var(--tile) * -1);
     }
-    /* Popup νίκης */
-    .popup{ position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.45) }
-    .popup .card{ background:#fff; padding:22px 28px; border-radius:12px; text-align:center; box-shadow:0 12px 40px rgba(0,0,0,.25) }
-    .popup .card button{ margin-top:10px }
-    /* Mobile tweaks */
-    @media (max-width: 600px){
-      :root{ --gap: 5px; }
+    #board.guide .slot{
+      background-size:auto, calc(var(--n) * var(--tile)) calc(var(--n) * var(--tile));
+      background-position:0 0, calc(var(--c) * var(--tile) * -1) calc(var(--r) * var(--tile) * -1);
     }
+    .piece.selected{ outline:3px solid #f59e0b; outline-offset:-1px; z-index:1 }
+    .piece.dragging{ opacity:.35 }
+    .ghost{ position:fixed; left:0; top:0; z-index:9999; pointer-events:none; box-shadow:0 10px 30px rgba(0,0,0,.4) }
+    dialog{ border:1px solid var(--line); border-radius:14px; padding:22px 26px; text-align:center; background:var(--bg); color:var(--text) }
+    dialog::backdrop{ background:rgba(0,0,0,.5) }
+    dialog h2{ margin:0 0 8px; font-size:20px }
+    .actions{ display:flex; gap:8px; justify-content:center }
   </style>
 </head>
 <body>
-  <h2>🧩 Puzzle (mobile-friendly)</h2>
+  <header>
+    <a class="hub-link" href="../index.html">← Παιχνίδια</a>
+    <h1>🧩 Παζλ</h1>
+    <button type="button" data-theme-toggle>Θέμα</button>
+  </header>
 
   <div class="controls">
-    <label for="size">Μέγεθος:</label>
-    <select id="size">
+    <select id="size" aria-label="Μέγεθος παζλ">
       <option value="3">3×3</option>
       <option value="4">4×4</option>
       <option value="5">5×5</option>
     </select>
-    <button id="startBtn">Έναρξη</button>
-    <button id="restartBtn" class="secondary">Ξαναπαίξε</button>
-    <button id="randBtn">Τυχαία εικόνα</button>
-    <input type="file" id="customImg" accept="image/*" />
+    <button type="button" id="restartBtn">🔁 Από την αρχή</button>
+    <button type="button" id="randBtn" class="primary">🎲 Νέα εικόνα</button>
+    <label class="file">📁 Δική μου<input type="file" id="customImg" accept="image/*" /></label>
+    <label><input type="checkbox" id="guide" /> Οδηγός</label>
   </div>
 
-  <div class="wrap">
-    <div class="col">
-      <div class="title">🧩 Κομμάτια</div>
+  <p class="status" id="status" role="status"></p>
+
+  <main class="wrap">
+    <section>
+      <h2 class="title">Κομμάτια</h2>
       <div id="pieces" class="grid"></div>
-    </div>
-    <div class="col">
-      <div class="title">🎯 Ταμπλό</div>
+    </section>
+    <section>
+      <h2 class="title">Ταμπλό</h2>
       <div id="board" class="grid"></div>
-    </div>
-  </div>
+    </section>
+  </main>
 
-  <div class="popup" id="popup"><div class="card">
-    <h3>🎉 Συγχαρητήρια! Τα κατάφερες!</h3>
-    <button id="popupRestart">Ξαναπαίξε</button>
-  </div></div>
+  <dialog id="popup">
+    <h2>🎉 Συγχαρητήρια! Τα κατάφερες!</h2>
+    <p id="result"></p>
+    <div class="actions">
+      <button type="button" id="popupNew" class="primary">Νέα εικόνα</button>
+      <button type="button" id="popupClose">Κλείσιμο</button>
+    </div>
+  </dialog>
 
 <script>
-(function(){
-  // ----- στοιχεία DOM
-  var piecesEl = document.getElementById('pieces');
-  var boardEl  = document.getElementById('board');
-  var sizeSel  = document.getElementById('size');
-  var startBtn = document.getElementById('startBtn');
-  var restartBtn = document.getElementById('restartBtn');
-  var randBtn  = document.getElementById('randBtn');
-  var customInput = document.getElementById('customImg');
-  var popup   = document.getElementById('popup');
-  var popupRestart = document.getElementById('popupRestart');
+(() => {
+  'use strict';
+  const { store, shuffle } = Hub;
+  const $ = (id) => document.getElementById(id);
+  const root = document.documentElement;
+  const poolEl = $('pieces'), boardEl = $('board'), sizeSel = $('size'), statusEl = $('status'), popup = $('popup');
 
-  // ----- κατάσταση
-  var TILE = 100;        // θα προσαρμόζεται από layout()
-  var GRID = 3;
-  var imgUrl = null;
-  var positions = [];    // background offsets για κάθε “σωστό” index
-  var dragged = null;    // για mouse DnD
-  var ghost = null;      // για touch/pointer DnD
-  var draggingPiece = null;
+  const IMG_SIZE = 600;       // πλευρά της εικόνας σε px
+  const LOAD_TIMEOUT = 8000;  // μετά από τόσο χρησιμοποιούμε εικόνα χωρίς δίκτυο
+  const DRAG_THRESHOLD = 6;   // μικρότερη κίνηση μετράει ως πάτημα
 
-  // ----- helpers
-  function randImg(side){
-    return 'https://picsum.photos/' + side + '/' + side + '?random=' + (Date.now() + Math.floor(Math.random()*9999));
+  let n = 3, moves = 0, solved = false;
+  let selected = null, drag = null;
+  let loadId = 0;             // αγνοεί εικόνες που φορτώνουν αφού ζητήθηκε άλλη
+
+  /* ---------- Εικόνες ---------- */
+  function loadImage(src, timeout) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const timer = timeout && setTimeout(() => { img.src = ''; reject(new Error('timeout')); }, timeout);
+      img.onload = () => { clearTimeout(timer); resolve(img); };
+      img.onerror = () => { clearTimeout(timer); reject(new Error('load failed')); };
+      img.src = src;
+    });
   }
-  function createPositions(n){
-    var arr = [];
-    for(var r=0;r<n;r++){
-      for(var c=0;c<n;c++){
-        arr.push({r:r,c:c});
-      }
+
+  function newCanvas() {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = IMG_SIZE;
+    return canvas;
+  }
+
+  // Κόβει το κέντρο της εικόνας σε τετράγωνο, ώστε να μην παραμορφώνεται.
+  function cropSquare(img) {
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const canvas = newCanvas();
+    canvas.getContext('2d').drawImage(img,
+      (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, IMG_SIZE, IMG_SIZE);
+    return canvas.toDataURL('image/jpeg', 0.9);
+  }
+
+  // Εικόνα που ζωγραφίζεται τοπικά όταν δεν υπάρχει δίκτυο.
+  function drawFallback() {
+    const canvas = newCanvas(), ctx = canvas.getContext('2d');
+    const rnd = (min, max) => min + Math.random() * (max - min);
+    const hue = rnd(0, 360);
+    const sky = ctx.createLinearGradient(0, 0, IMG_SIZE, IMG_SIZE);
+    sky.addColorStop(0, `hsl(${hue} 75% 75%)`);
+    sky.addColorStop(1, `hsl(${hue + 70} 70% 45%)`);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, IMG_SIZE, IMG_SIZE);
+    for (let i = 0; i < 28; i++) {
+      ctx.fillStyle = `hsl(${hue + rnd(90, 270)} 75% ${rnd(40, 75)}% / .75)`;
+      ctx.beginPath();
+      ctx.arc(rnd(0, IMG_SIZE), rnd(0, IMG_SIZE), rnd(18, 85), 0, Math.PI * 2);
+      ctx.fill();
     }
-    return arr;
-  }
-  function findAncestorByClass(el, className){
-    while(el && el !== document){
-      if(el.classList && el.classList.contains(className)) return el;
-      el = el.parentNode;
+    for (let i = 0; i < 4; i++) {
+      ctx.strokeStyle = `hsl(${hue + i * 90} 80% 25%)`;
+      ctx.lineWidth = rnd(6, 14);
+      ctx.beginPath();
+      ctx.moveTo(0, rnd(0, IMG_SIZE));
+      ctx.bezierCurveTo(200, rnd(0, IMG_SIZE), 400, rnd(0, IMG_SIZE), IMG_SIZE, rnd(0, IMG_SIZE));
+      ctx.stroke();
     }
-    return null;
-  }
-  function preload(url, ok, fail){
-    var i = new Image();
-    i.onload = function(){ ok(); };
-    i.onerror = function(){ fail(); };
-    i.src = url;
+    return canvas.toDataURL('image/jpeg', 0.9);
   }
 
-  // ----- responsive layout: ορίζει board-size & TILE ανάλογα με οθόνη
-  function computeBoardSize(){
-    // κρατάμε το ταμπλό μέχρι ~ 92vw στο κινητό και 560px max
-    var maxPx = 560;
-    var w = Math.min(window.innerWidth - 32, maxPx);
-    // σε πολύ μικρά κινητά, λίγο μικρότερο για να χωρέσουν και τα δύο grids
-    if (window.innerWidth < 420) { w = window.innerWidth - 24; }
-    document.documentElement.style.setProperty('--board-size', w + 'px');
-    return w;
-  }
-  function layout(){
-    var boardSize = computeBoardSize();
-    TILE = Math.floor((boardSize - (GRID+1)*getGap()) / GRID); // approx tile size
-    // ρύθμιση CSS πλεγμάτων
-    piecesEl.style.gridTemplateColumns = repeatCss(GRID, TILE);
-    boardEl .style.gridTemplateColumns = repeatCss(GRID, TILE);
-    boardEl .style.gridTemplateRows    = repeatCss(GRID, TILE);
-    // ενημέρωση υπαρχόντων slots & pieces (πλάτη/ύψη & background)
-    var slots = boardEl.children;
-    for (var i=0;i<slots.length;i++){
-      slots[i].style.width = TILE+'px';
-      slots[i].style.height= TILE+'px';
+  function setImage(url) { root.style.setProperty('--img', `url("${url}")`); }
+
+  async function useRandomImage() {
+    const id = ++loadId;
+    statusEl.textContent = 'Φόρτωση εικόνας…';
+    // Το seed δίνει πάντα την ίδια εικόνα, άρα όλα τα κομμάτια ταιριάζουν μεταξύ τους.
+    let url = `https://picsum.photos/seed/${Math.random().toString(36).slice(2)}/${IMG_SIZE}`;
+    let note = '';
+    try {
+      await loadImage(url, LOAD_TIMEOUT);
+    } catch {
+      url = drawFallback();
+      note = 'Δεν φορτώθηκε φωτογραφία, οπότε παίζεις με σχέδιο. ';
     }
-    var pcs = piecesEl.querySelectorAll('.piece');
-    for (var j=0;j<pcs.length;j++){
-      var p = pcs[j];
-      p.style.width = TILE+'px';
-      p.style.height= TILE+'px';
-      // υπολογισμός σωστής θέσης από dataset.correct
-      var idx = parseInt(p.dataset.correct,10) || 0;
-      var rc = indexToRC(idx, GRID);
-      p.style.backgroundSize = (GRID*TILE) + 'px ' + (GRID*TILE) + 'px';
-      p.style.backgroundPosition = (-rc.c*TILE) + 'px ' + (-rc.r*TILE) + 'px';
+    if (id !== loadId) return;
+    setImage(url);
+    newGame(note);
+  }
+
+  async function useCustomImage(file) {
+    const id = ++loadId;
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await loadImage(objectUrl);
+      if (id !== loadId) return;
+      setImage(cropSquare(img));
+      newGame();
+    } catch {
+      if (id === loadId) statusEl.textContent = 'Το αρχείο δεν μπορεί να ανοίξει ως εικόνα. Δοκίμασε άλλο.';
+    } finally {
+      URL.revokeObjectURL(objectUrl);
     }
   }
-  function getGap(){
-    // από το CSS var(--gap)
-    var cs = getComputedStyle(document.documentElement);
-    var gap = cs.getPropertyValue('--gap').trim();
-    if (gap.endsWith('px')) return parseInt(gap,10);
-    return 6;
-  }
-  function repeatCss(n, tile){
-    return 'repeat(' + n + ', ' + tile + 'px)';
-  }
-  function indexToRC(idx, n){ return { r: Math.floor(idx/n), c: idx % n }; }
 
-  // ----- δημιουργία παιχνιδιού
-  function buildBoardAndPieces(){
-    // καθάρισμα
-    piecesEl.innerHTML = ''; boardEl.innerHTML = ''; popup.style.display='none';
+  /* ---------- Παιχνίδι ---------- */
+  function newGame(note = '') {
+    endDrag();
+    if (popup.open) popup.close();
+    n = Number(sizeSel.value);
+    moves = 0; solved = false; selected = null;
+    root.style.setProperty('--n', n);
 
-    // φτιάχνουμε slots
-    for (var i=0;i<positions.length;i++){
-      var s = document.createElement('div');
-      s.className = 'slot';
-      s.dataset.index = i;
-      boardEl.appendChild(s);
-    }
-
-    // φτιάχνουμε κομμάτια (ανακατεμένα)
-    var shuffled = positions.slice().sort(function(){ return Math.random()-0.5; });
-    for (var k=0;k<shuffled.length;k++){
-      var rc = shuffled[k];
-      var piece = document.createElement('div');
+    const cells = Array.from({ length: n * n }, (_, i) => i);
+    const place = (el, i) => {
+      el.style.setProperty('--r', Math.floor(i / n));
+      el.style.setProperty('--c', i % n);
+    };
+    boardEl.replaceChildren(...cells.map((i) => {
+      const slot = document.createElement('div');
+      slot.className = 'slot';
+      slot.dataset.index = i;
+      slot.tabIndex = 0;
+      slot.setAttribute('role', 'button');
+      slot.setAttribute('aria-label', `Θέση: γραμμή ${Math.floor(i / n) + 1}, στήλη ${i % n + 1}`);
+      place(slot, i);
+      return slot;
+    }));
+    poolEl.replaceChildren(...shuffle(cells).map((i, k) => {
+      const piece = document.createElement('button');
+      piece.type = 'button';
       piece.className = 'piece';
-      piece.style.backgroundImage = 'url("' + imgUrl + '")';
-      piece.dataset.correct = (rc.r*GRID + rc.c);
-      // listeners για mouse & pointer
-      piece.draggable = true; // για desktop browsers
-      piece.addEventListener('pointerdown', onPointerDown, {passive:false});
-      piecesEl.appendChild(piece);
+      piece.dataset.correct = i;
+      piece.setAttribute('aria-label', `Κομμάτι ${k + 1}`);
+      place(piece, i);
+      return piece;
+    }));
+    statusEl.textContent = note + 'Σύρε ένα κομμάτι, ή πάτησέ το και μετά τη θέση του.';
+    layout(); // το μήνυμα μπορεί να πιάνει παραπάνω γραμμές
+  }
+
+  function select(piece) {
+    selected?.classList.remove('selected');
+    selected = piece;
+    selected?.classList.add('selected');
+  }
+
+  // Βάζει το κομμάτι στη θέση· αν είναι πιασμένη, τα δύο κομμάτια ανταλλάσσουν θέση.
+  function putInSlot(piece, slot) {
+    const from = piece.parentElement;
+    if (from === slot) return;
+    const existing = slot.querySelector('.piece');
+    if (existing) from.appendChild(existing);
+    slot.appendChild(piece);
+    countMove();
+  }
+  function putInPool(piece) {
+    if (piece.parentElement === poolEl) return;
+    poolEl.appendChild(piece);
+    countMove();
+  }
+
+  function countMove() {
+    moves++;
+    statusEl.textContent = `Κινήσεις: ${moves}`;
+    const done = [...boardEl.children].every((s) => s.firstElementChild?.dataset.correct === s.dataset.index);
+    if (!done) return;
+    solved = true;
+    const key = `puzzle-best-${n}`, best = Number(store.get(key));
+    const record = !best || moves < best;
+    if (record) store.set(key, moves);
+    $('result').textContent = `Κινήσεις: ${moves} • ` + (record ? 'Νέο ρεκόρ! 🏆' : `Ρεκόρ: ${best}`);
+    popup.showModal();
+  }
+
+  // Πάτημα (χωρίς σύρσιμο), είτε με δάχτυλο/ποντίκι είτε με Enter/Space.
+  function activate(target) {
+    if (solved) return;
+    const piece = target.closest('.piece'), slot = target.closest('.slot');
+    if (selected && selected !== piece && slot) { putInSlot(selected, slot); select(null); }
+    else if (piece) select(piece === selected ? null : piece);
+    else if (selected && target.closest('#pieces')) { putInPool(selected); select(null); }
+  }
+  document.querySelector('main').addEventListener('click', (e) => activate(e.target));
+  boardEl.addEventListener('keydown', (e) => {
+    if (e.target.classList.contains('slot') && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      activate(e.target);
     }
-
-    // για mouse DnD
-    attachMouseDnD();
-    // εφαρμογή διαστάσεων/positions
-    layout();
-  }
-
-  function initGame(){
-    GRID = parseInt(sizeSel.value,10) || 3;
-    positions = createPositions(GRID);
-    // αν δεν έχει δοθεί custom εικόνα, χρησιμοποίησε τυχαία
-    if (!imgUrl) imgUrl = randImg(GRID*100);
-    preload(imgUrl, function(){ buildBoardAndPieces(); }, function(){
-      imgUrl = randImg(GRID*100);
-      buildBoardAndPieces();
-    });
-  }
-
-  // ----- Mouse Drag & Drop (desktop)
-  function attachMouseDnD(){
-    document.addEventListener('dragstart', function(e){
-      var t = e.target || e.srcElement;
-      if (t && t.classList && t.classList.contains('piece')) dragged = t;
-    });
-    document.addEventListener('dragover', function(e){ if(e.preventDefault) e.preventDefault(); return false; });
-    document.addEventListener('drop', function(e){
-      if(e.preventDefault) e.preventDefault();
-      if(!dragged) return false;
-      var target = e.target || e.srcElement;
-      var slot = findAncestorByClass(target,'slot');
-      var pool = findAncestorByClass(target,'grid'); // pieces grid
-      if (slot){
-        if (slot.firstChild) piecesEl.appendChild(slot.firstChild);
-        slot.appendChild(dragged);
-        checkWin();
-      } else if (pool && pool.id==='pieces'){
-        piecesEl.appendChild(dragged);
-      }
-      dragged = null;
-      return false;
-    });
-  }
-
-  // ----- Touch/Pointer Drag (mobile)
-  function onPointerDown(e){
-    // μόνο για αφής/πένα/ποντίκι χωρίς native drag (π.χ. iOS)
-    if (e.pointerType === 'mouse') return; // αφήνουμε το native drag για mouse
-    e.preventDefault();
-    draggingPiece = e.currentTarget;
-
-    // δημιουργία ghost
-    ghost = draggingPiece.cloneNode(true);
-    ghost.classList.add('drag-ghost');
-    document.body.appendChild(ghost);
-
-    moveGhost(e.clientX, e.clientY);
-    window.addEventListener('pointermove', onPointerMove, {passive:false});
-    window.addEventListener('pointerup', onPointerUp, {passive:false});
-  }
-  function onPointerMove(e){
-    if (!ghost) return;
-    e.preventDefault();
-    moveGhost(e.clientX, e.clientY);
-  }
-  function onPointerUp(e){
-    if (!ghost) return;
-    e.preventDefault();
-    // βρίσκουμε στόχο κάτω από το δάχτυλο
-    var el = document.elementFromPoint(e.clientX, e.clientY);
-    var slot = findAncestorByClass(el,'slot');
-    var pool = findAncestorByClass(el,'grid');
-
-    if (slot){
-      if (slot.firstChild) piecesEl.appendChild(slot.firstChild);
-      slot.appendChild(draggingPiece);
-      checkWin();
-    } else if (pool && pool.id==='pieces'){
-      piecesEl.appendChild(draggingPiece);
-    }
-    // καθάρισμα
-    document.body.removeChild(ghost);
-    ghost = null; draggingPiece = null;
-    window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('pointerup', onPointerUp);
-  }
-  function moveGhost(x,y){
-    var s = ghost.style;
-    s.left = x + 'px';
-    s.top  = y + 'px';
-    s.width = draggingPiece.offsetWidth + 'px';
-    s.height= draggingPiece.offsetHeight + 'px';
-    s.backgroundImage = draggingPiece.style.backgroundImage;
-    s.backgroundSize  = draggingPiece.style.backgroundSize;
-    s.backgroundPosition = draggingPiece.style.backgroundPosition;
-    s.borderRadius = '8px';
-    s.border = '1px solid #aaa';
-    ghost.classList.add('piece');
-  }
-
-  // ----- Έλεγχος νίκης
-  function checkWin(){
-    var slots = boardEl.children;
-    for (var i=0;i<slots.length;i++){
-      var s = slots[i];
-      if (!s.firstChild) return;
-      if (s.firstChild.dataset.correct != s.dataset.index) return;
-    }
-    popup.style.display = 'flex';
-  }
-
-  // ----- Χειρισμός controls
-  startBtn.addEventListener('click', function(){ imgUrl = null; initGame(); });
-  restartBtn.addEventListener('click', function(){ imgUrl = randImg(GRID*100); initGame(); });
-  randBtn.addEventListener('click', function(){ imgUrl = randImg(GRID*100); initGame(); });
-  popupRestart.addEventListener('click', function(){ imgUrl = null; initGame(); });
-  customInput.addEventListener('change', function(ev){
-    var file = ev.target.files[0];
-    if(!file) return;
-    var reader = new FileReader();
-    reader.onload = function(e){ imgUrl = e.target.result; initGame(); };
-    reader.readAsDataURL(file);
   });
 
-  // responsive: ξανα-διατάξουμε στις αλλαγές μεγέθους
-  window.addEventListener('resize', function(){ layout(); });
+  /* ---------- Σύρσιμο (ποντίκι, αφή, πένα) ---------- */
+  document.addEventListener('pointerdown', (e) => {
+    const piece = e.target.closest?.('main .piece');
+    if (!piece || drag || solved || e.button !== 0) return;
+    drag = { piece, id: e.pointerId, x: e.clientX, y: e.clientY, ghost: null };
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.ghost) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < DRAG_THRESHOLD) return;
+      select(null);
+      drag.ghost = drag.piece.cloneNode();
+      drag.ghost.classList.add('ghost');
+      drag.piece.classList.add('dragging');
+      document.body.appendChild(drag.ghost);
+    }
+    const half = drag.piece.offsetWidth / 2;
+    drag.ghost.style.transform = `translate(${e.clientX - half}px, ${e.clientY - half}px)`;
+  });
+  document.addEventListener('pointerup', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { piece, ghost } = drag;
+    endDrag();
+    if (!ghost) return; // απλό πάτημα: το χειρίζεται το click
+    // Το click που ακολουθεί το σύρσιμο δεν πρέπει να επιλέξει κομμάτι.
+    const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+    window.addEventListener('click', swallow, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
 
-  // εκκίνηση
-  initGame();
+    const target = document.elementFromPoint(e.clientX, e.clientY);
+    const slot = target?.closest('.slot');
+    if (slot) putInSlot(piece, slot);
+    else if (target?.closest('#pieces')) putInPool(piece);
+  });
+  document.addEventListener('pointercancel', (e) => { if (drag?.id === e.pointerId) endDrag(); });
+  function endDrag() {
+    if (!drag) return;
+    drag.ghost?.remove();
+    drag.piece.classList.remove('dragging');
+    drag = null;
+  }
+
+  /* ---------- Διάταξη: κομμάτια και ταμπλό χωράνε μαζί στην οθόνη ---------- */
+  function layout() {
+    const gap = 4, top = document.querySelector('main').offsetTop;
+    const w = root.clientWidth - 24, h = window.innerHeight - top - 12;
+    const title = 26;
+    const sideBySide = Math.min((w - 20) / 2, h - title);
+    const stacked = Math.min(w, (h - 12) / 2 - title);
+    const side = Math.min(560, Math.max(sideBySide, stacked, Math.min(w, 200)));
+    root.style.setProperty('--tile', `${Math.floor((side - gap * (n + 1)) / n)}px`);
+  }
+  window.addEventListener('resize', layout);
+
+  /* ---------- Χειρισμός ---------- */
+  sizeSel.addEventListener('change', () => newGame());
+  $('restartBtn').addEventListener('click', () => newGame());
+  $('randBtn').addEventListener('click', useRandomImage);
+  $('popupNew').addEventListener('click', () => { popup.close(); useRandomImage(); });
+  $('popupClose').addEventListener('click', () => popup.close());
+  $('guide').addEventListener('change', (e) => boardEl.classList.toggle('guide', e.target.checked));
+  $('customImg').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    e.target.value = ''; // ώστε να μπορεί να ξαναδιαλέξει το ίδιο αρχείο
+    if (file) useCustomImage(file);
+  });
+
+  useRandomImage();
 })();
 </script>
 </body>

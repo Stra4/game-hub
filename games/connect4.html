@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Σκορ 4</title>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../assets/common.css" />
+  <link rel="stylesheet" href="../assets/game.css" />
+  <script src="../assets/common.js"></script>
+  <style>
+    :root{ --p1:#dc2626; --p2:#facc15; --frame:#1d4ed8 }
+    #board{
+      display:grid; grid-template-columns:repeat(7, 1fr); width:min(100%, max(280px, (100vh - 290px) * 7 / 6)); margin:0 auto;
+      padding:1.2%; background:var(--frame); border-radius:14px; overflow:hidden;
+    }
+    .col{ display:flex; flex-direction:column; min-height:0; padding:0; background:none; border:0; border-radius:10px }
+    .col:disabled{ opacity:1 }
+    @media (hover:hover){ .col:enabled:hover{ background:rgba(255,255,255,.18) } }
+    .col:focus-visible{ outline-color:#fff; outline-offset:-3px }
+    .hole{ position:relative; width:86%; margin:7%; aspect-ratio:1; border-radius:50%; background:var(--bg) }
+    .disc{ position:absolute; inset:0; display:grid; place-items:center; border-radius:50%; background:var(--p1); box-shadow:inset 0 0 0 3px rgba(0,0,0,.22) }
+    .disc.p2{ background:var(--p2) }
+    .disc.drop{ animation:drop calc(.12s + var(--r) * .05s) ease-in }
+    .disc.win::after{ content:"★"; color:#fff; font-size:20px; text-shadow:0 0 3px #000, 0 0 3px #000 }
+    @keyframes drop{ from{ transform:translateY(calc((var(--r) + 1) * -112%)) } }
+    .dot{ display:inline-block; width:.8em; height:.8em; border-radius:50%; background:var(--p1); border:1px solid rgba(0,0,0,.3) }
+    .dot.p2{ background:var(--p2) }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <a class="hub-link" href="../index.html">← Παιχνίδια</a>
+      <h1>🔴 Σκορ 4</h1>
+      <button type="button" data-theme-toggle>Θέμα</button>
+    </header>
+    <div class="controls">
+      <select id="mode" aria-label="Αντίπαλος">
+        <option value="easy">AI: Εύκολο</option>
+        <option value="medium" selected>AI: Μεσαίο</option>
+        <option value="hard">AI: Δύσκολο</option>
+        <option value="pvp">2 Παίκτες</option>
+      </select>
+      <select id="first" aria-label="Ποιος παίζει πρώτος">
+        <option value="human">Πρώτος: Εσύ</option>
+        <option value="ai">Πρώτος: Υπολογιστής</option>
+      </select>
+      <button type="button" id="undoBtn">↶ Αναίρεση</button>
+      <button type="button" id="newBtn" class="primary">🔄 Νέο</button>
+    </div>
+    <div class="stats">
+      <span><i class="dot"></i> <span id="name1"></span>: <b id="score1">0</b></span>
+      <span><i class="dot p2"></i> <span id="name2"></span>: <b id="score2">0</b></span>
+      <span>Ισοπαλίες: <b id="score0">0</b></span>
+    </div>
+    <p class="status" id="status" role="status"></p>
+    <div id="board"></div>
+    <p class="hint">Πάτησε μια στήλη (ή τα πλήκτρα 1–7). Κερδίζει όποιος βάλει 4 στη σειρά.</p>
+  </main>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const COLS = 7, ROWS = 6, AI_DELAY = 350;
+  const ORDER = [3, 2, 4, 1, 5, 0, 6]; // το κέντρο πρώτα: καλύτερες κινήσεις, λιγότερη αναζήτηση
+  const LEVELS = { easy: { depth: 1, slip: 0.35 }, medium: { depth: 4, slip: 0 }, hard: { depth: 7, slip: 0 } };
+  const WIN = 100000;
+  const cellAt = (r, c) => r * COLS + c; // γραμμή 0 = πάνω
+
+  // Όλες οι πιθανές τετράδες, και ποιες περνούν από κάθε θέση.
+  const LINES = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+      const er = r + dr * 3, ec = c + dc * 3;
+      if (er < ROWS && ec >= 0 && ec < COLS) LINES.push([0, 1, 2, 3].map((i) => cellAt(r + dr * i, c + dc * i)));
+    }
+  }
+  const THROUGH = Array.from({ length: ROWS * COLS }, (_, i) => LINES.filter((line) => line.includes(i)));
+
+  const scores = [0, 0, 0]; // ισοπαλίες, κόκκινος, κίτρινος
+  let board, moves, human, result, aiTimer = null; // στο board: 0 κενό, 1 κόκκινο, 2 κίτρινο
+
+  const vsAi = () => $('mode').value !== 'pvp';
+  const turn = () => (moves.length % 2) + 1; // το κόκκινο ξεκινά πάντα
+  const aiTurn = () => vsAi() && !result && turn() !== human;
+
+  /* ---------- Κανόνες ---------- */
+  function landing(b, c) {
+    for (let r = ROWS - 1; r >= 0; r--) if (!b[cellAt(r, c)]) return cellAt(r, c);
+    return -1;
+  }
+  const winningLines = (b, i) => THROUGH[i].filter((line) => line.every((p) => b[p] === b[i]));
+  const isWin = (b, i) => THROUGH[i].some((line) => line.every((p) => b[p] === b[i]));
+
+  /* ---------- Υπολογιστής (negamax με alpha-beta) ---------- */
+  function evaluate(b, me) {
+    let total = 0;
+    for (const line of LINES) {
+      let mine = 0, theirs = 0;
+      for (const p of line) { if (b[p] === me) mine++; else if (b[p]) theirs++; }
+      if (mine && theirs) continue;
+      total += [0, 1, 6, 30, 0][mine] - [0, 1, 6, 30, 0][theirs];
+    }
+    return total;
+  }
+  function search(b, me, depth, alpha, beta) {
+    if (!depth) return evaluate(b, me);
+    let any = false;
+    for (const c of ORDER) {
+      const i = landing(b, c);
+      if (i < 0) continue;
+      any = true;
+      b[i] = me;
+      const value = isWin(b, i) ? WIN + depth : -search(b, 3 - me, depth - 1, -beta, -alpha);
+      b[i] = 0;
+      if (value > alpha) alpha = value;
+      if (alpha >= beta) break;
+    }
+    return any ? alpha : 0;
+  }
+  function chooseMove() {
+    const { depth, slip } = LEVELS[$('mode').value];
+    const b = [...board], me = turn();
+    const free = ORDER.filter((c) => landing(b, c) >= 0);
+    if (Math.random() < slip) return free[Math.floor(Math.random() * free.length)];
+    let best = -Infinity, choice = free[0];
+    for (const c of free) {
+      const i = landing(b, c);
+      b[i] = me;
+      const value = isWin(b, i) ? WIN + depth : -search(b, 3 - me, depth - 1, -Infinity, -best);
+      b[i] = 0;
+      if (value > best) { best = value; choice = c; }
+    }
+    return choice;
+  }
+
+  /* ---------- Εμφάνιση ---------- */
+  const columns = Array.from({ length: COLS }, (_, c) => {
+    const col = document.createElement('button');
+    col.type = 'button';
+    col.className = 'col';
+    for (let r = 0; r < ROWS; r++) col.appendChild(document.createElement('span')).className = 'hole';
+    col.addEventListener('click', () => humanMove(c));
+    $('board').appendChild(col);
+    return col;
+  });
+  const names = () => (vsAi() ? (human === 1 ? ['Εσύ', 'Υπολογιστής'] : ['Υπολογιστής', 'Εσύ']) : ['Κόκκινος', 'Κίτρινος']);
+
+  function render(dropped = -1) {
+    const [name1, name2] = names();
+    columns.forEach((col, c) => {
+      const colors = [];
+      [...col.children].forEach((hole, r) => {
+        const i = cellAt(r, c), player = board[i];
+        if (player) colors.unshift(player === 1 ? 'κόκκινο' : 'κίτρινο');
+        if (!player) { hole.replaceChildren(); return; }
+        const disc = hole.firstElementChild || hole.appendChild(document.createElement('span'));
+        disc.className = `disc p${player}`;
+        disc.style.setProperty('--r', r);
+        disc.classList.toggle('drop', i === dropped);
+        disc.classList.toggle('win', !!result?.cells.includes(i));
+      });
+      col.disabled = !!result || colors.length === ROWS;
+      col.setAttribute('aria-label', `Στήλη ${c + 1}: ${colors.join(', ') || 'άδεια'}`);
+    });
+    $('name1').textContent = name1;
+    $('name2').textContent = name2;
+    scores.forEach((value, i) => { $(`score${i}`).textContent = value; });
+    $('undoBtn').disabled = undoTarget() < 0;
+    $('status').textContent = statusText();
+  }
+  function statusText() {
+    const name = names()[(result ? result.winner : turn()) - 1];
+    if (result) {
+      if (!result.winner) return 'Ισοπαλία!';
+      return vsAi() ? (result.winner === human ? 'Κέρδισες! 🎉' : 'Κέρδισε ο υπολογιστής!') : `Νίκη: ${name}! 🎉`;
+    }
+    if (!vsAi()) return `Σειρά: ${name}`;
+    return aiTurn() ? 'Ο υπολογιστής σκέφτεται…' : 'Σειρά σου';
+  }
+
+  /* ---------- Ροή ---------- */
+  function play(c) {
+    const i = landing(board, c);
+    if (i < 0 || result) return;
+    board[i] = turn();
+    moves.push(i);
+    const lines = winningLines(board, i);
+    if (lines.length) result = { winner: board[i], cells: lines.flat() };
+    else if (moves.length === ROWS * COLS) result = { winner: 0, cells: [] };
+    if (result) scores[result.winner]++;
+    render(i);
+    scheduleAi();
+  }
+  function humanMove(c) { if (!aiTurn()) play(c); }
+  function scheduleAi() {
+    clearTimeout(aiTimer);
+    if (aiTurn()) aiTimer = setTimeout(() => play(chooseMove()), AI_DELAY);
+  }
+  function newGame() {
+    board = Array(ROWS * COLS).fill(0);
+    moves = []; result = null;
+    human = $('first').value === 'ai' ? 2 : 1;
+    $('first').disabled = !vsAi();
+    render();
+    scheduleAi();
+  }
+  // Πόσες κινήσεις μένουν μετά την αναίρεση· με υπολογιστή γυρνάμε στη δική μας σειρά.
+  function undoTarget() {
+    for (let k = moves.length - 1; k >= 0; k--) if (!vsAi() || (k % 2) + 1 === human) return k;
+    return -1;
+  }
+  function undo() {
+    const target = undoTarget();
+    if (target < 0) return;
+    clearTimeout(aiTimer);
+    if (result) scores[result.winner]--;
+    result = null;
+    while (moves.length > target) board[moves.pop()] = 0;
+    render();
+  }
+  function newMatch() { scores.fill(0); newGame(); } // άλλος αντίπαλος ή σειρά: νέο σκορ
+
+  $('newBtn').addEventListener('click', newGame);
+  $('undoBtn').addEventListener('click', undo);
+  $('mode').addEventListener('change', newMatch);
+  $('first').addEventListener('change', newMatch);
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.closest('select')) return;
+    if (e.key >= '1' && e.key <= '7') humanMove(Number(e.key) - 1);
+  });
+  newGame();
+})();
+</script>
+</body>
+</html>

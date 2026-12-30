@@ -1,0 +1,38 @@
+/* Βασική εμφάνιση για τα νεότερα παιχνίδια (κρυπτόλεξο, κουίζ, 2048, σκορ 4) */
+:root{
+  --bg:#f5f7fc; --panel:#ffffff; --text:#1b2233; --muted:#55607a; --line:#c6cfe2;
+  --accent:#2563eb; --good:#15803d; --bad:#c81e3a;
+}
+html[data-theme="dark"]{
+  --bg:#0f131c; --panel:#181e2c; --text:#e8ebf4; --muted:#a3adc4; --line:#36405a;
+  --accent:#3b72f0; --good:#34d399; --bad:#fb7185;
+}
+*{ box-sizing:border-box }
+body{
+  margin:0; min-height:100vh; padding:12px; background:var(--bg); color:var(--text);
+  font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+.app{ max-width:560px; margin:0 auto; display:flex; flex-direction:column; gap:10px }
+.top{ display:flex; align-items:center; justify-content:space-between; gap:8px }
+h1{ margin:0; font-size:clamp(16px, 4.8vw, 20px); text-align:center }
+.top button{ white-space:nowrap; padding-inline:9px }
+button, select{
+  font:inherit; font-size:14px; min-height:40px; padding:8px 12px; cursor:pointer;
+  color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:10px;
+}
+button:disabled, select:disabled{ opacity:.5; cursor:not-allowed }
+.primary{ background:var(--accent); border-color:var(--accent); color:#fff }
+.controls{ display:grid; grid-template-columns:1fr 1fr; gap:8px }
+.controls > *{ min-width:0 }
+.stats{ display:flex; flex-wrap:wrap; justify-content:center; gap:4px 18px; font-size:14px; color:var(--muted) }
+.stats b{ color:var(--text); font-variant-numeric:tabular-nums }
+.status{ min-height:22px; margin:0; text-align:center; font-size:15px; font-weight:600 }
+.hint{ margin:0; text-align:center; font-size:13px; color:var(--muted) }
+dialog{
+  width:min(400px, 92vw); padding:22px; text-align:center; color:var(--text);
+  background:var(--panel); border:1px solid var(--line); border-radius:14px;
+}
+dialog::backdrop{ background:rgba(0,0,0,.5) }
+dialog h2{ margin:0 0 8px; font-size:20px }
+.actions{ display:flex; gap:8px; justify-content:center }
+[hidden]{ display:none !important }

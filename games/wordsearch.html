@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Κρυπτόλεξο</title>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../assets/common.css" />
+  <link rel="stylesheet" href="../assets/game.css" />
+  <script src="../assets/common.js"></script>
+  <script src="../assets/words.js"></script>
+  <style>
+    #grid{
+      --n:10; display:grid; grid-template-columns:repeat(var(--n), 1fr); width:min(100%, max(280px, 100vh - 330px)); margin:0 auto;
+      padding:4px; background:var(--panel); border:1px solid var(--line); border-radius:12px;
+      touch-action:none; user-select:none; -webkit-user-select:none; container-type:inline-size;
+    }
+    .cell{
+      aspect-ratio:1; min-height:0; padding:0; border:0; border-radius:22%; background:none;
+      font-size:calc(100cqw / var(--n) * .56); font-weight:700; line-height:1;
+    }
+    .cell.found{ background:hsl(var(--h) 70% 82%); color:#1b2233 }
+    html[data-theme="dark"] .cell.found{ background:hsl(var(--h) 45% 34%); color:#fff }
+    .cell.sel, html[data-theme="dark"] .cell.sel{ background:var(--accent); color:#fff }
+    .cell.hinted{ box-shadow:inset 0 0 0 3px #f59e0b }
+    #words{ list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; justify-content:center; gap:6px }
+    #words li{ padding:4px 10px; font-size:14px; font-weight:600; background:var(--panel); border:1px solid var(--line); border-radius:999px }
+    #words li.done{ opacity:.55; text-decoration:line-through }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <a class="hub-link" href="../index.html">← Παιχνίδια</a>
+      <h1>Κρυπτόλεξο</h1>
+      <button type="button" data-theme-toggle>Θέμα</button>
+    </header>
+    <div class="controls">
+      <select id="category" aria-label="Κατηγορία λέξεων"></select>
+      <select id="level" aria-label="Δυσκολία">
+        <option value="easy">Εύκολο (8×8)</option>
+        <option value="medium" selected>Μεσαίο (10×10)</option>
+        <option value="hard">Δύσκολο (12×12)</option>
+      </select>
+      <button type="button" id="hintBtn">💡 Υπόδειξη (+15s)</button>
+      <button type="button" id="newBtn" class="primary">🔄 Νέο</button>
+    </div>
+    <div class="stats">
+      <span>⏱ <b id="time">00:00</b></span>
+      <span>Λέξεις: <b id="count">0/0</b></span>
+      <span>🏆 <b id="best">—</b></span>
+    </div>
+    <div id="grid" role="group" aria-label="Πλέγμα γραμμάτων"></div>
+    <ul id="words" aria-label="Λέξεις προς εύρεση"></ul>
+    <p class="hint" id="status" role="status"></p>
+  </main>
+
+  <dialog id="win">
+    <h2>🎉 Τις βρήκες όλες!</h2>
+    <p id="result"></p>
+    <div class="actions">
+      <button type="button" id="again" class="primary">Νέο παιχνίδι</button>
+      <button type="button" id="close">Κλείσιμο</button>
+    </div>
+  </dialog>
+
+<script>
+(() => {
+  'use strict';
+  const { store, shuffle } = Hub;
+  const $ = (id) => document.getElementById(id);
+  const gridEl = $('grid');
+
+  // [γραμμή, στήλη]: δεξιά, κάτω, διαγώνια κάτω, διαγώνια πάνω
+  const RIGHT = [0, 1], DOWN = [1, 0], DIAG_DOWN = [1, 1], DIAG_UP = [-1, 1];
+  const FORWARD = [RIGHT, DOWN, DIAG_DOWN, DIAG_UP];
+  const LEVELS = {
+    easy:   { n: 8,  words: 6,  dirs: [RIGHT, DOWN] },
+    medium: { n: 10, words: 8,  dirs: FORWARD },
+    hard:   { n: 12, words: 10, dirs: [...FORWARD, ...FORWARD.map(([r, c]) => [-r, -c])] },
+  };
+  const HINT_PENALTY = 15000;
+  const ALL = 'ΟΛΕΣ';
+  const HELP = 'Σύρε πάνω στη λέξη, ή πάτησε το πρώτο και μετά το τελευταίο της γράμμα.';
+
+  let n, letters, words, found, cells;
+  let anchor = null, dragging = false, moved = false;
+  let startedAt = 0, penalty = 0, timerId = null, finished = false;
+
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  const inside = (r, c) => r >= 0 && c >= 0 && r < n && c < n;
+  const clock = (ms) => {
+    const s = Math.floor(ms / 1000);
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  };
+
+  /* ---------- Κατηγορίες ---------- */
+  const byCategory = new Map([[ALL, []]]);
+  for (const [word, category] of WORD_BANK) {
+    if (!byCategory.has(category)) byCategory.set(category, []);
+    byCategory.get(category).push(word);
+    byCategory.get(ALL).push(word);
+  }
+  for (const [name, list] of byCategory) {
+    if (list.length < LEVELS.hard.words) continue; // πολύ λίγες λέξεις για το δύσκολο
+    $('category').add(new Option(name === ALL ? 'Όλα τα θέματα' : name, name));
+  }
+
+  /* ---------- Δημιουργία πλέγματος ---------- */
+  function chooseWords(count) {
+    const chosen = [];
+    for (const word of shuffle([...new Set(byCategory.get($('category').value))])) {
+      if (word.length < 4 || word.length > n) continue;
+      // Μια λέξη μέσα σε άλλη (ΔΙΚΤΥΟ/ΔΙΑΔΙΚΤΥΟ) θα είχε δύο σωστές θέσεις.
+      if (chosen.some((w) => w.includes(word) || word.includes(w))) continue;
+      chosen.push(word);
+      if (chosen.length === count) break;
+    }
+    return chosen.sort((a, b) => b.length - a.length); // οι μεγάλες μπαίνουν πρώτες
+  }
+
+  // Επιστρέφει μια τυχαία θέση όπου χωράει η λέξη, ή null.
+  function findSpot(grid, word, dirs) {
+    const spots = [];
+    for (const [dr, dc] of dirs) {
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        const last = word.length - 1;
+        if (!inside(r + dr * last, c + dc * last)) continue;
+        const path = [...word].map((_, i) => (r + dr * i) * n + c + dc * i);
+        if (path.every((p, i) => !grid[p] || grid[p] === word[i])) spots.push(path);
+      }
+    }
+    return spots.length ? pick(spots) : null;
+  }
+
+  function buildGrid(list, dirs) {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const grid = Array(n * n).fill('');
+      const placed = list.every((word) => {
+        const path = findSpot(grid, word, dirs);
+        path?.forEach((p, i) => { grid[p] = word[i]; });
+        return path;
+      });
+      if (!placed) continue;
+      // Τα κενά γεμίζουν με γράμματα των ίδιων των λέξεων, ώστε να μην ξεχωρίζουν.
+      const filler = [...list.join('')];
+      return grid.map((ch) => ch || pick(filler));
+    }
+    return null;
+  }
+
+  function newGame() {
+    const level = LEVELS[$('level').value];
+    n = level.n;
+    do {
+      words = chooseWords(level.words);
+      letters = buildGrid(words, level.dirs);
+    } while (!letters);
+    found = new Set();
+    anchor = null; dragging = false; finished = false; penalty = 0;
+
+    gridEl.style.setProperty('--n', n);
+    cells = letters.map((ch, i) => {
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'cell';
+      cell.textContent = ch;
+      cell.tabIndex = i ? -1 : 0; // ένα μόνο Tab stop· μέσα κινούμαστε με βελάκια
+      return cell;
+    });
+    gridEl.replaceChildren(...cells);
+    $('words').replaceChildren(...[...words].sort((a, b) => a.localeCompare(b, 'el')).map((word) => {
+      const li = document.createElement('li');
+      li.textContent = li.dataset.word = word;
+      return li;
+    }));
+    $('status').textContent = HELP;
+    $('hintBtn').disabled = false;
+    showCount();
+    showBest();
+    startedAt = performance.now();
+    clearInterval(timerId);
+    timerId = setInterval(showTime, 250);
+    showTime();
+  }
+
+  /* ---------- Επιλογή ---------- */
+  // Ίσια γραμμή από το a προς το b, στρογγυλεμένη στην πλησιέστερη από τις 8 κατευθύνσεις.
+  function linePath(a, b) {
+    const r = Math.floor(a / n), c = a % n;
+    const dr = Math.floor(b / n) - r, dc = b % n - c;
+    if (!dr && !dc) return [a];
+    const angle = Math.round(Math.atan2(dr, dc) / (Math.PI / 4)) * (Math.PI / 4);
+    const sr = Math.round(Math.sin(angle)), sc = Math.round(Math.cos(angle));
+    const path = [];
+    for (let i = 0; i <= Math.max(Math.abs(dr), Math.abs(dc)); i++) {
+      if (!inside(r + sr * i, c + sc * i)) break;
+      path.push((r + sr * i) * n + c + sc * i);
+    }
+    return path;
+  }
+  function showSelection(path = []) {
+    cells.forEach((cell, i) => cell.classList.toggle('sel', path.includes(i)));
+  }
+
+  function trySelect(path) {
+    showSelection();
+    const text = path.map((p) => letters[p]).join('');
+    const back = [...text].reverse().join('');
+    const word = words.find((w) => !found.has(w) && (w === text || w === back));
+    if (!word) return;
+    found.add(word);
+    const hue = Math.round((found.size * 137.5) % 360);
+    path.forEach((p) => {
+      cells[p].classList.add('found');
+      cells[p].classList.remove('hinted');
+      cells[p].style.setProperty('--h', hue);
+    });
+    document.querySelector(`#words [data-word="${word}"]`).classList.add('done');
+    $('status').textContent = `Βρήκες: ${word}`;
+    showCount();
+    if (found.size === words.length) finish();
+  }
+
+  // Πάτημα σε δύο βήματα: πρώτο και μετά τελευταίο γράμμα.
+  function tap(i) {
+    if (anchor === null) { anchor = i; showSelection([i]); return; }
+    const from = anchor;
+    anchor = null;
+    trySelect(linePath(from, i));
+  }
+
+  function cellAt(e) {
+    const box = cells[0].getBoundingClientRect();
+    const clamp = (v) => Math.max(0, Math.min(n - 1, v));
+    const c = clamp(Math.floor((e.clientX - box.left) / box.width));
+    const r = clamp(Math.floor((e.clientY - box.top) / box.height));
+    return r * n + c;
+  }
+  let dragFrom = 0;
+  gridEl.addEventListener('pointerdown', (e) => {
+    if (finished || dragging || e.button !== 0) return;
+    dragging = true; moved = false; dragFrom = cellAt(e);
+    gridEl.setPointerCapture(e.pointerId);
+    if (anchor === null) showSelection([dragFrom]);
+  });
+  gridEl.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const to = cellAt(e);
+    if (to !== dragFrom) { moved = true; anchor = null; }
+    if (moved) showSelection(linePath(dragFrom, to));
+  });
+  gridEl.addEventListener('pointerup', (e) => {
+    if (!dragging) return;
+    dragging = false;
+    if (moved) trySelect(linePath(dragFrom, cellAt(e)));
+    else tap(dragFrom);
+  });
+  gridEl.addEventListener('pointercancel', () => { dragging = false; anchor = null; showSelection(); });
+  // detail 0: το click ήρθε από πληκτρολόγιο ή αναγνώστη οθόνης, όχι από δείκτη
+  gridEl.addEventListener('click', (e) => {
+    const i = cells.indexOf(e.target);
+    if (e.detail === 0 && i >= 0 && !finished) tap(i);
+  });
+  gridEl.addEventListener('keydown', (e) => {
+    const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+    const i = cells.indexOf(e.target);
+    if (e.key === 'Escape') { anchor = null; showSelection(); }
+    if (!step || i < 0) return;
+    e.preventDefault();
+    const r = Math.floor(i / n) + step[0], c = i % n + step[1];
+    if (!inside(r, c)) return;
+    cells[i].tabIndex = -1;
+    cells[r * n + c].tabIndex = 0;
+    cells[r * n + c].focus();
+    if (anchor !== null) showSelection(linePath(anchor, r * n + c));
+  });
+
+  /* ---------- Υπόδειξη, χρόνος, τέλος ---------- */
+  function locate(word) {
+    for (let a = 0; a < n * n; a++) {
+      if (letters[a] !== word[0]) continue;
+      for (const [dr, dc] of LEVELS.hard.dirs) {
+        const r = Math.floor(a / n), c = a % n;
+        if ([...word].every((ch, i) => inside(r + dr * i, c + dc * i) && letters[(r + dr * i) * n + c + dc * i] === ch)) return a;
+      }
+    }
+    return -1;
+  }
+  function hint() {
+    const word = words.find((w) => !found.has(w));
+    if (!word || finished) return;
+    penalty += HINT_PENALTY;
+    cells.forEach((cell) => cell.classList.remove('hinted'));
+    cells[locate(word)].classList.add('hinted');
+    $('status').textContent = `Από εδώ ξεκινάει: ${word}`;
+    showTime();
+  }
+
+  const elapsed = () => performance.now() - startedAt + penalty;
+  const bestKey = () => `wordsearch-best-${$('level').value}`;
+  function showTime() { $('time').textContent = clock(elapsed()); }
+  function showCount() { $('count').textContent = `${found.size}/${words.length}`; }
+  function showBest() {
+    const best = Number(store.get(bestKey()));
+    $('best').textContent = best ? clock(best) : '—';
+  }
+  function finish() {
+    finished = true;
+    clearInterval(timerId);
+    $('hintBtn').disabled = true;
+    const ms = Math.round(elapsed()), best = Number(store.get(bestKey()));
+    const record = !best || ms < best;
+    if (record) store.set(bestKey(), ms);
+    showBest();
+    $('time').textContent = clock(ms);
+    $('result').textContent = `Χρόνος: ${clock(ms)}` + (record ? ' • Νέο ρεκόρ! 🏆' : '');
+    $('win').showModal();
+  }
+
+  $('newBtn').addEventListener('click', newGame);
+  $('level').addEventListener('change', newGame);
+  $('category').addEventListener('change', newGame);
+  $('hintBtn').addEventListener('click', hint);
+  $('again').addEventListener('click', () => { $('win').close(); newGame(); });
+  $('close').addEventListener('click', () => $('win').close());
+  newGame();
+})();
+</script>
+</body>
+</html>

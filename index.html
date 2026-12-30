@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="Έξι μικρά παιχνίδια στα ελληνικά: κρεμάλα, παζλ, τρίλιζα, memory, λαβύρινθος και μπερδεμένες λέξεις." />
+  <meta name="description" content="Δέκα μικρά παιχνίδια στα ελληνικά: κρεμάλα, παζλ, τρίλιζα, memory, λαβύρινθος, μπερδεμένες λέξεις, κρυπτόλεξο, κουίζ, 2048 και σκορ 4." />
   <title>Game Hub</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="assets/common.css" />
@@ -71,6 +71,22 @@
           <span class="icon" aria-hidden="true">🔀</span>
           <span><span class="name">Μπερδεμένες Λέξεις</span><span class="desc">Βάλε τα γράμματα στη σειρά</span><span class="record" data-record="scramble"></span></span>
         </a></li>
+        <li><a class="game" href="games/wordsearch.html">
+          <span class="icon" aria-hidden="true">🔎</span>
+          <span><span class="name">Κρυπτόλεξο</span><span class="desc">Βρες τις κρυμμένες λέξεις</span><span class="record" data-record="wordsearch"></span></span>
+        </a></li>
+        <li><a class="game" href="games/quiz.html">
+          <span class="icon" aria-hidden="true">❓</span>
+          <span><span class="name">Κουίζ Γνώσεων</span><span class="desc">10 ερωτήσεις με χρόνο</span><span class="record" data-record="quiz"></span></span>
+        </a></li>
+        <li><a class="game" href="games/2048.html">
+          <span class="icon" aria-hidden="true">🔢</span>
+          <span><span class="name">2048</span><span class="desc">Ένωσε τους ίδιους αριθμούς</span><span class="record" data-record="2048"></span></span>
+        </a></li>
+        <li><a class="game" href="games/connect4.html">
+          <span class="icon" aria-hidden="true">🔴</span>
+          <span><span class="name">Σκορ 4</span><span class="desc">Τέσσερα στη σειρά, με φίλο ή υπολογιστή</span></span>
+        </a></li>
       </ul>
     </main>
   </div>
@@ -81,6 +97,18 @@
       const clock = (ms) => {
         const s = Math.floor(ms / 1000);
         return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      };
+
+      const bestScore = (key) => {
+        const n = Number(store.get(key));
+        return n ? `Σκορ: ${n}` : '';
+      };
+      const bestTime = (game) => {
+        for (const [key, label] of LEVELS) {
+          const ms = Number(store.get(`${game}-best-${key}`));
+          if (ms) return `${label}: ${clock(ms)}`;
+        }
+        return '';
       };
 
       // Κάθε συνάρτηση δίνει το ρεκόρ στο δυσκολότερο επίπεδο που έχει παιχτεί.
@@ -102,17 +130,11 @@
           }
           return '';
         },
-        maze() {
-          for (const [key, label] of LEVELS) {
-            const ms = Number(store.get(`maze-best-${key}`));
-            if (ms) return `${label}: ${clock(ms)}`;
-          }
-          return '';
-        },
-        scramble() {
-          const n = Number(store.get('ws_best_vanilla'));
-          return n ? `Σκορ: ${n}` : '';
-        },
+        maze: () => bestTime('maze'),
+        wordsearch: () => bestTime('wordsearch'),
+        quiz: () => bestScore('quiz-best'),
+        2048: () => bestScore('2048-best'),
+        scramble: () => bestScore('ws_best_vanilla'),
       };
       const show = () => document.querySelectorAll('[data-record]').forEach((el) => {
         const text = records[el.dataset.record]();

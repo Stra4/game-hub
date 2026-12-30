@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>2048</title>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../assets/common.css" />
+  <link rel="stylesheet" href="../assets/game.css" />
+  <script src="../assets/common.js"></script>
+  <style>
+    #board{
+      --gap:2.4cqw; position:relative; width:100%; aspect-ratio:1; border-radius:12px; background:var(--line);
+      touch-action:none; user-select:none; -webkit-user-select:none; overflow:hidden;
+    }
+    .frame{ width:min(100%, max(280px, 100vh - 230px)); margin:0 auto; container-type:inline-size }
+    .hole, .tile{
+      position:absolute; left:var(--gap); top:var(--gap); width:calc((100% - 5 * var(--gap)) / 4); aspect-ratio:1;
+      transform:translate(calc(var(--c) * (100% + var(--gap))), calc(var(--r) * (100% + var(--gap))));
+    }
+    .hole{ border-radius:8px; background:color-mix(in srgb, var(--panel) 55%, var(--line)) }
+    .tile{ transition:transform .1s ease-in-out }
+    .tile > span{
+      display:grid; place-items:center; width:100%; height:100%; border-radius:8px; font-weight:800; font-size:9.5cqw;
+      background:#3c3a32; color:#fff;
+    }
+    .tile.d3 > span{ font-size:8cqw } .tile.d4 > span{ font-size:6.4cqw } .tile.d5 > span{ font-size:5.2cqw }
+    .tile.v2 > span{ background:#eee4da; color:#5b5046 } .tile.v4 > span{ background:#ecdcb9; color:#5b5046 }
+    .tile.v8 > span{ background:#f2b179; color:#3a2410 } .tile.v16 > span{ background:#f59563; color:#3a1a08 }
+    .tile.v32 > span{ background:#e0573a } .tile.v64 > span{ background:#cf3a18 }
+    .tile.v128 > span{ background:#edcf72; color:#463a10 } .tile.v256 > span{ background:#edc850; color:#463a10 }
+    .tile.v512 > span{ background:#e6b800; color:#3b2f00 } .tile.v1024 > span{ background:#2f9e6e } .tile.v2048 > span{ background:#2563eb }
+    .tile.new > span{ animation:appear .16s ease } .tile.merged > span{ animation:pop .18s ease }
+    @keyframes appear{ from{ transform:scale(.2); opacity:0 } }
+    @keyframes pop{ 50%{ transform:scale(1.14) } }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <a class="hub-link" href="../index.html">← Παιχνίδια</a>
+      <h1>🔢 2048</h1>
+      <button type="button" data-theme-toggle>Θέμα</button>
+    </header>
+    <div class="stats">
+      <span>Σκορ: <b id="score">0</b></span>
+      <span>🏆 <b id="best">0</b></span>
+    </div>
+    <div class="controls">
+      <button type="button" id="undoBtn">↶ Αναίρεση</button>
+      <button type="button" id="newBtn" class="primary">🔄 Νέο</button>
+    </div>
+    <div class="frame"><div id="board" role="img" aria-label="Ταμπλό 2048"></div></div>
+    <p class="hint">Σύρε ή πάτησε βελάκια / WASD. Ίδιοι αριθμοί ενώνονται. Στόχος: το 2048!</p>
+  </main>
+
+  <dialog id="end">
+    <h2 id="endTitle"></h2>
+    <p id="endText"></p>
+    <div class="actions">
+      <button type="button" id="again" class="primary">Νέο παιχνίδι</button>
+      <button type="button" id="close"></button>
+    </div>
+  </dialog>
+
+<script>
+(() => {
+  'use strict';
+  const { store } = Hub;
+  const $ = (id) => document.getElementById(id);
+  const N = 4, GOAL = 2048, SLIDE_MS = 100;
+  const BEST_KEY = '2048-best', SAVE_KEY = '2048-game';
+  const boardEl = $('board');
+
+  let grid;             // 16 θέσεις με αριθμούς· 0 = κενό
+  let tiles;            // το στοιχείο DOM κάθε θέσης
+  let score = 0, won = false, previous = null;
+  let best = Number(store.get(BEST_KEY)) || 0;
+  let settle = null;    // ό,τι απομένει να ζωγραφιστεί μετά το γλίστρημα
+  let settleTimer = null;
+
+  for (let i = 0; i < N * N; i++) boardEl.appendChild(at(make('hole'), i));
+
+  function make(className) {
+    const el = document.createElement('div');
+    el.className = className;
+    return el;
+  }
+  function at(el, i) {
+    el.style.setProperty('--r', Math.floor(i / N));
+    el.style.setProperty('--c', i % N);
+    return el;
+  }
+  function addTile(i, effect = '') {
+    const value = grid[i];
+    const el = at(make(`tile v${value} d${String(value).length} ${effect}`), i);
+    el.innerHTML = `<span>${value}</span>`;
+    boardEl.appendChild(el);
+    tiles[i] = el;
+  }
+  function redraw() {
+    clearTimeout(settleTimer);
+    settle = null;
+    boardEl.querySelectorAll('.tile').forEach((el) => el.remove());
+    tiles = Array(N * N).fill(null);
+    grid.forEach((value, i) => { if (value) addTile(i); });
+    showInfo();
+  }
+  function showInfo() {
+    if (score > best) { best = score; store.set(BEST_KEY, best); }
+    $('score').textContent = score;
+    $('best').textContent = best;
+    $('undoBtn').disabled = !previous;
+    const rows = Array.from({ length: N }, (_, r) => grid.slice(r * N, r * N + N).map((v) => v || 'κενό').join(', '));
+    boardEl.setAttribute('aria-label', `Ταμπλό 2048. ${rows.join('. ')}`);
+  }
+
+  /* ---------- Κανόνες ---------- */
+  // Οι θέσεις κάθε γραμμής, ξεκινώντας από τον τοίχο προς τον οποίο γλιστράμε.
+  function linesFor(dir) {
+    return Array.from({ length: N }, (_, a) => Array.from({ length: N }, (_, b) => ({
+      left: a * N + b, right: a * N + (N - 1 - b), up: b * N + a, down: (N - 1 - b) * N + a,
+    })[dir]));
+  }
+  // Υπολογίζει την κίνηση χωρίς να αλλάζει τίποτα.
+  function slide(dir) {
+    const next = Array(N * N).fill(0), moves = [], merged = [];
+    let gained = 0, changed = false;
+    for (const line of linesFor(dir)) {
+      let slot = 0, canMerge = false;
+      for (const from of line) {
+        const value = grid[from];
+        if (!value) continue;
+        if (canMerge && next[line[slot - 1]] === value) {
+          const to = line[slot - 1];
+          next[to] = value * 2;
+          gained += value * 2;
+          merged.push(to);
+          moves.push([from, to]);
+          canMerge = false;
+          changed = true;
+        } else {
+          const to = line[slot++];
+          next[to] = value;
+          moves.push([from, to]);
+          canMerge = true;
+          if (to !== from) changed = true;
+        }
+      }
+    }
+    return { next, moves, merged, gained, changed };
+  }
+  function spawn() {
+    const free = grid.flatMap((v, i) => (v ? [] : [i]));
+    const i = free[Math.floor(Math.random() * free.length)];
+    grid[i] = Math.random() < 0.9 ? 2 : 4;
+    return i;
+  }
+  const stuck = () => ['left', 'right', 'up', 'down'].every((d) => !slide(d).changed);
+
+  /* ---------- Ροή ---------- */
+  function flush() {
+    clearTimeout(settleTimer);
+    const run = settle;
+    settle = null;
+    run?.();
+  }
+  function move(dir) {
+    if ($('end').open) return;
+    flush(); // γρήγορη επόμενη κίνηση: ολοκλήρωσε πρώτα την προηγούμενη
+    const { next, moves, merged, gained, changed } = slide(dir);
+    if (!changed) return;
+    previous = { grid, score, won };
+    grid = next;
+    score += gained;
+    const added = spawn();
+    const reached = !won && merged.some((i) => grid[i] >= GOAL);
+    if (reached) won = true;
+    save();
+
+    const old = tiles;
+    tiles = Array(N * N).fill(null);
+    const gone = [];
+    for (const [from, to] of moves) {
+      at(old[from], to);
+      if (merged.includes(to)) gone.push(old[from]);
+      else tiles[to] = old[from];
+    }
+    showInfo();
+    settle = () => {
+      gone.forEach((el) => el.remove());
+      merged.forEach((i) => addTile(i, 'merged'));
+      addTile(added, 'new');
+      if (reached) showEnd('🎉 Έφτασες το 2048!', 'Συνέχεια');
+      else if (stuck()) showEnd('Τέλος παιχνιδιού', 'Κλείσιμο');
+    };
+    settleTimer = setTimeout(flush, SLIDE_MS);
+  }
+  function showEnd(title, closeLabel) {
+    $('endTitle').textContent = title;
+    $('endText').textContent = `Σκορ: ${score}` + (score && score === best ? ' • Ρεκόρ! 🏆' : '');
+    $('close').textContent = closeLabel;
+    $('end').showModal();
+  }
+  function newGame() {
+    grid = Array(N * N).fill(0);
+    score = 0; won = false; previous = null;
+    spawn(); spawn();
+    save();
+    redraw();
+  }
+  function undo() {
+    if (!previous) return;
+    ({ grid, score, won } = previous);
+    previous = null;
+    save();
+    redraw();
+  }
+
+  /* ---------- Συνέχεια από εκεί που έμεινες ---------- */
+  function save() { store.set(SAVE_KEY, JSON.stringify({ grid, score, won })); }
+  function load() {
+    try {
+      const saved = JSON.parse(store.get(SAVE_KEY));
+      const valid = (v) => v === 0 || (Number.isInteger(v) && v > 1 && Number.isInteger(Math.log2(v)));
+      if (saved?.grid?.length !== N * N || !saved.grid.every(valid) || !Number.isFinite(saved.score)) return false;
+      ({ grid, score, won } = saved);
+      return grid.some(Boolean) && !stuck();
+    } catch { return false; }
+  }
+
+  /* ---------- Χειρισμός ---------- */
+  const KEYS = {
+    ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
+    KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down',
+  };
+  document.addEventListener('keydown', (e) => {
+    const dir = KEYS[e.code];
+    if (!dir || e.ctrlKey || e.metaKey || e.altKey || $('end').open) return;
+    e.preventDefault();
+    move(dir);
+  });
+  let start = null;
+  boardEl.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary) return;
+    start = { x: e.clientX, y: e.clientY };
+    boardEl.setPointerCapture(e.pointerId);
+  });
+  boardEl.addEventListener('pointermove', (e) => {
+    if (!start || !e.isPrimary) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    start = null; // μία κίνηση ανά σύρσιμο
+    if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 'right' : 'left');
+    else move(dy > 0 ? 'down' : 'up');
+  });
+  ['pointerup', 'pointercancel'].forEach((type) => boardEl.addEventListener(type, () => { start = null; }));
+
+  $('newBtn').addEventListener('click', newGame);
+  $('undoBtn').addEventListener('click', undo);
+  $('again').addEventListener('click', () => { $('end').close(); newGame(); });
+  $('close').addEventListener('click', () => $('end').close());
+
+  if (load()) redraw(); else newGame();
+})();
+</script>
+</body>
+</html>

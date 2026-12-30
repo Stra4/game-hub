@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Κουίζ Γνώσεων</title>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../assets/common.css" />
+  <link rel="stylesheet" href="../assets/game.css" />
+  <script src="../assets/common.js"></script>
+  <style>
+    .card{ padding:16px; background:var(--panel); border:1px solid var(--line); border-radius:14px }
+    #question{ margin:4px 0 14px; font-size:19px; line-height:1.35; min-height:2.7em }
+    .tag{ font-size:13px; font-weight:600; color:var(--muted) }
+    #answers{ display:grid; gap:8px }
+    #answers button{ min-height:50px; font-size:16px; text-align:left; background:var(--bg) }
+    #answers button:disabled{ opacity:1; cursor:default }
+    #answers .right{ border-color:var(--good); box-shadow:inset 0 0 0 2px var(--good) }
+    #answers .wrong{ border-color:var(--bad); box-shadow:inset 0 0 0 2px var(--bad) }
+    #answers .right::after{ content:" ✓"; color:var(--good); font-weight:800 }
+    #answers .wrong::after{ content:" ✗"; color:var(--bad); font-weight:800 }
+    .timer{ height:8px; border-radius:99px; background:var(--line); overflow:hidden }
+    .timer span{ display:block; height:100%; background:var(--accent); transform-origin:left }
+    .timer.low span{ background:var(--bad) }
+    #next{ width:100%; margin-top:10px }
+    #start, #over{ text-align:center }
+    #start .controls{ margin:14px 0 }
+    #review{ margin:14px 0; padding:0; list-style:none; text-align:left; font-size:14px }
+    #review li{ padding:8px 0; border-top:1px solid var(--line) }
+    #review b{ color:var(--good) }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <a class="hub-link" href="../index.html">← Παιχνίδια</a>
+      <h1>❓ Κουίζ</h1>
+      <button type="button" data-theme-toggle>Θέμα</button>
+    </header>
+    <div class="stats">
+      <span>Ερώτηση: <b id="round">–</b></span>
+      <span>Σκορ: <b id="score">0</b></span>
+      <span>🏆 <b id="best">0</b></span>
+    </div>
+
+    <section id="start" class="card">
+      <p>10 ερωτήσεις, 20 δευτερόλεπτα για την καθεμία. Όσο πιο γρήγορα απαντάς σωστά, τόσο περισσότερους πόντους παίρνεις.</p>
+      <div class="controls">
+        <select id="category" aria-label="Κατηγορία"></select>
+        <button type="button" id="startBtn" class="primary">▶ Έναρξη</button>
+      </div>
+    </section>
+
+    <section id="play" class="card" hidden>
+      <div class="timer" id="timer"><span id="bar"></span></div>
+      <p class="tag" id="tag"></p>
+      <h2 id="question" tabindex="-1"></h2>
+      <div id="answers"></div>
+      <p class="status" id="status" role="status"></p>
+      <button type="button" id="next" class="primary" hidden>Επόμενη →</button>
+    </section>
+
+    <section id="over" class="card" hidden>
+      <h2 id="overTitle"></h2>
+      <p id="overText"></p>
+      <ul id="review"></ul>
+      <button type="button" id="again" class="primary">Παίξε ξανά</button>
+    </section>
+  </main>
+
+<script>
+(() => {
+  'use strict';
+  const { store, shuffle } = Hub;
+  const $ = (id) => document.getElementById(id);
+
+  // [ερώτηση, σωστή απάντηση, λάθος, λάθος, λάθος]
+  const QUESTIONS = {
+    'Γεωγραφία': [
+      ['Ποια είναι η πρωτεύουσα της Αυστραλίας;', 'Καμπέρα', 'Σίδνεϊ', 'Μελβούρνη', 'Περθ'],
+      ['Ποια είναι η πρωτεύουσα του Καναδά;', 'Οτάβα', 'Τορόντο', 'Μόντρεαλ', 'Βανκούβερ'],
+      ['Ποιο είναι το μεγαλύτερο ελληνικό νησί;', 'Κρήτη', 'Εύβοια', 'Λέσβος', 'Ρόδος'],
+      ['Ποιο είναι το ψηλότερο βουνό της Ελλάδας;', 'Όλυμπος', 'Σμόλικας', 'Ταΰγετος', 'Παρνασσός'],
+      ['Ποιος είναι ο μεγαλύτερος ωκεανός;', 'Ειρηνικός', 'Ατλαντικός', 'Ινδικός', 'Αρκτικός'],
+      ['Σε ποια ήπειρο βρίσκεται η έρημος Καλαχάρι;', 'Αφρική', 'Ασία', 'Αυστραλία', 'Νότια Αμερική'],
+      ['Ποια είναι η πρωτεύουσα της Πορτογαλίας;', 'Λισαβόνα', 'Πόρτο', 'Μαδρίτη', 'Μπράγκα'],
+      ['Ποιος ποταμός διασχίζει το Παρίσι;', 'Σηκουάνας', 'Λίγηρας', 'Ροδανός', 'Τάμεσης'],
+      ['Ποια χώρα έχει τη μεγαλύτερη έκταση;', 'Ρωσία', 'Καναδάς', 'Κίνα', 'ΗΠΑ'],
+      ['Δίπλα σε ποια πόλη βρίσκονται τα Μετέωρα;', 'Καλαμπάκα', 'Καρδίτσα', 'Βόλος', 'Γρεβενά'],
+      ['Ποια είναι η πρωτεύουσα της Τουρκίας;', 'Άγκυρα', 'Κωνσταντινούπολη', 'Σμύρνη', 'Αττάλεια'],
+      ['Ποια χώρα μοιάζει με μπότα στον χάρτη;', 'Ιταλία', 'Ισπανία', 'Κροατία', 'Νορβηγία'],
+    ],
+    'Ιστορία': [
+      ['Ποια χρονιά έπεσε η Κωνσταντινούπολη στους Οθωμανούς;', '1453', '1204', '1492', '1571'],
+      ['Ποια χρονιά ξεκίνησε η Ελληνική Επανάσταση;', '1821', '1812', '1830', '1843'],
+      ['Ποιος ήταν ο πρώτος κυβερνήτης της Ελλάδας;', 'Ιωάννης Καποδίστριας', 'Ελευθέριος Βενιζέλος', 'Χαρίλαος Τρικούπης', 'Αλέξανδρος Μαυροκορδάτος'],
+      ['Ποια χρονιά τελείωσε ο Β΄ Παγκόσμιος Πόλεμος;', '1945', '1939', '1943', '1949'],
+      ['Ποιος φιλόσοφος ήταν δάσκαλος του Μεγάλου Αλεξάνδρου;', 'Αριστοτέλης', 'Σωκράτης', 'Πλάτωνας', 'Επίκουρος'],
+      ['Πότε έγινε η μάχη του Μαραθώνα;', '490 π.Χ.', '480 π.Χ.', '431 π.Χ.', '338 π.Χ.'],
+      ['Ποια χρονιά έπεσε το Τείχος του Βερολίνου;', '1989', '1979', '1985', '1993'],
+      ['Σε ποια πόλη έγιναν οι πρώτοι σύγχρονοι Ολυμπιακοί Αγώνες, το 1896;', 'Αθήνα', 'Παρίσι', 'Λονδίνο', 'Ρώμη'],
+      ['Ποιος ήταν ο πατέρας του Μεγάλου Αλεξάνδρου;', 'Φίλιππος Β΄', 'Λεωνίδας', 'Περικλής', 'Πτολεμαίος Α΄'],
+      ['Σε ποια θεότητα ήταν αφιερωμένος ο Παρθενώνας;', 'Αθηνά', 'Δίας', 'Ήρα', 'Απόλλωνας'],
+      ['Σε ποιον πολιτισμό ανήκει το ανάκτορο της Κνωσού;', 'Μινωικό', 'Μυκηναϊκό', 'Κυκλαδικό', 'Ρωμαϊκό'],
+      ['Ποιος πάτησε πρώτος στη Σελήνη;', 'Νιλ Άρμστρονγκ', 'Μπαζ Όλντριν', 'Γιούρι Γκαγκάριν', 'Τζον Γκλεν'],
+    ],
+    'Επιστήμη': [
+      ['Ποιο είναι το χημικό σύμβολο του χρυσού;', 'Au', 'Ag', 'Fe', 'Cu'],
+      ['Ποιος είναι ο μεγαλύτερος πλανήτης του ηλιακού μας συστήματος;', 'Δίας', 'Κρόνος', 'Ποσειδώνας', 'Γη'],
+      ['Ποιος λέγεται «κόκκινος πλανήτης»;', 'Άρης', 'Αφροδίτη', 'Ερμής', 'Δίας'],
+      ['Ποιο αέριο απορροφούν τα φυτά για τη φωτοσύνθεση;', 'Διοξείδιο του άνθρακα', 'Οξυγόνο', 'Άζωτο', 'Υδρογόνο'],
+      ['Πόσα οστά έχει συνήθως ένας ενήλικας;', '206', '186', '226', '306'],
+      ['Ποιος πλανήτης είναι πιο κοντά στον Ήλιο;', 'Ερμής', 'Αφροδίτη', 'Γη', 'Άρης'],
+      ['Ποιος είναι ο χημικός τύπος του νερού;', 'H₂O', 'CO₂', 'NaCl', 'O₂'],
+      ['Ποιος διατύπωσε τη θεωρία της σχετικότητας;', 'Άλμπερτ Αϊνστάιν', 'Ισαάκ Νεύτωνας', 'Νίκολα Τέσλα', 'Γαλιλαίος'],
+      ['Σε ποια μονάδα μετριέται η δύναμη;', 'Νιούτον', 'Βατ', 'Τζάουλ', 'Βολτ'],
+      ['Πόσα πόδια έχει μια αράχνη;', '8', '6', '10', '12'],
+      ['Ποιο είναι το μεγαλύτερο ζώο στον κόσμο;', 'Γαλάζια φάλαινα', 'Αφρικανικός ελέφαντας', 'Φαλαινοκαρχαρίας', 'Καμηλοπάρδαλη'],
+      ['Ποιο όργανο παράγει την ινσουλίνη;', 'Πάγκρεας', 'Συκώτι', 'Νεφρά', 'Στομάχι'],
+    ],
+    'Τέχνες': [
+      ['Ποιος ζωγράφισε τη Μόνα Λίζα;', 'Λεονάρντο ντα Βίντσι', 'Μιχαήλ Άγγελος', 'Ραφαήλ', 'Μποτιτσέλι'],
+      ['Σε ποιον αποδίδεται η «Οδύσσεια»;', 'Όμηρος', 'Ησίοδος', 'Ηρόδοτος', 'Πίνδαρος'],
+      ['Ποιος έγραψε τη μουσική για την ταινία «Αλέξης Ζορμπάς»;', 'Μίκης Θεοδωράκης', 'Μάνος Χατζιδάκις', 'Βαγγέλης Παπαθανασίου', 'Σταύρος Ξαρχάκος'],
+      ['Ποιος έγραψε το μυθιστόρημα για τον Αλέξη Ζορμπά;', 'Νίκος Καζαντζάκης', 'Γιώργος Σεφέρης', 'Ηλίας Βενέζης', 'Στρατής Μυριβήλης'],
+      ['Ποιος ζωγράφισε την «Έναστρη Νύχτα»;', 'Βίνσεντ βαν Γκογκ', 'Κλοντ Μονέ', 'Πολ Σεζάν', 'Έντβαρτ Μουνκ'],
+      ['Ποιος έγραψε το «Ρωμαίος και Ιουλιέτα»;', 'Ουίλιαμ Σαίξπηρ', 'Μολιέρος', 'Κάρολος Ντίκενς', 'Γκαίτε'],
+      ['Ποιος Έλληνας πήρε το Νόμπελ Λογοτεχνίας το 1963;', 'Γιώργος Σεφέρης', 'Οδυσσέας Ελύτης', 'Νίκος Καζαντζάκης', 'Γιάννης Ρίτσος'],
+      ['Ποιος έγραψε τον «Ύμνο εις την Ελευθερίαν»;', 'Διονύσιος Σολωμός', 'Κωστής Παλαμάς', 'Ανδρέας Κάλβος', 'Κ. Π. Καβάφης'],
+      ['Πόσα πλήκτρα έχει ένα κανονικό πιάνο;', '88', '76', '64', '96'],
+      ['Ποιος ζωγράφισε την «Γκερνίκα»;', 'Πάμπλο Πικάσο', 'Σαλβαδόρ Νταλί', 'Χουάν Μιρό', 'Φρανθίσκο Γκόγια'],
+      ['Ποιος έγραψε την τραγωδία «Αντιγόνη»;', 'Σοφοκλής', 'Αισχύλος', 'Αριστοφάνης', 'Μένανδρος'],
+      ['Σε ποιο μουσείο εκτίθεται η Μόνα Λίζα;', 'Λούβρο', 'Πράδο', 'Ουφίτσι', 'Βρετανικό Μουσείο'],
+    ],
+    'Αθλητισμός': [
+      ['Πόσους παίκτες έχει στο γήπεδο μια ομάδα ποδοσφαίρου;', '11', '9', '10', '12'],
+      ['Πόσους παίκτες έχει στο γήπεδο μια ομάδα βόλεϊ;', '6', '5', '7', '8'],
+      ['Ποια χώρα κέρδισε το Euro 2004;', 'Ελλάδα', 'Πορτογαλία', 'Γαλλία', 'Τσεχία'],
+      ['Ποια χρονιά πήρε η Ελλάδα το πρώτο της Ευρωμπάσκετ;', '1987', '1995', '2004', '2005'],
+      ['Πόσους κύκλους έχει το ολυμπιακό σήμα;', '5', '4', '6', '7'],
+      ['Πόσα χιλιόμετρα είναι περίπου ο μαραθώνιος;', '42', '36', '40', '50'],
+      ['Ποιο Grand Slam του τένις παίζεται σε γρασίδι;', 'Γουίμπλεντον', 'Ρολάν Γκαρός', 'US Open', 'Αυστραλιανό Όπεν'],
+      ['Πόσα τετράγωνα έχει μια σκακιέρα;', '64', '49', '81', '100'],
+      ['Ποιος έβαλε το γκολ στον τελικό του Euro 2004;', 'Άγγελος Χαριστέας', 'Θοδωρής Ζαγοράκης', 'Τραϊανός Δέλλας', 'Γιώργος Καραγκούνης'],
+      ['Ποιος έτρεξε τα 100 μέτρα σε 9,58 δευτερόλεπτα;', 'Γιουσέιν Μπολτ', 'Καρλ Λιούις', 'Τάισον Γκέι', 'Γιόχαν Μπλέικ'],
+      ['Κάθε πόσα χρόνια γίνονται οι Θερινοί Ολυμπιακοί Αγώνες;', '4', '2', '3', '5'],
+      ['Πόσους πόντους δίνει στο μπάσκετ ένα καλάθι πίσω από τη γραμμή του τριπόντου;', '3', '1', '2', '4'],
+    ],
+  };
+  const ALL = 'Όλες οι κατηγορίες';
+  const ROUNDS = 10, SECONDS = 20, BEST_KEY = 'quiz-best';
+
+  let game = null, frame = 0, deadline = 0;
+  let best = Number(store.get(BEST_KEY)) || 0;
+  $('best').textContent = best;
+  [ALL, ...Object.keys(QUESTIONS)].forEach((name) => $('category').add(new Option(name, name)));
+
+  function show(id) { ['start', 'play', 'over'].forEach((s) => { $(s).hidden = s !== id; }); }
+
+  function startGame() {
+    const chosen = $('category').value;
+    const pool = Object.entries(QUESTIONS)
+      .filter(([category]) => chosen === ALL || category === chosen)
+      .flatMap(([category, list]) => list.map(([text, right, ...wrong]) => ({ category, text, right, wrong })));
+    game = { questions: shuffle(pool).slice(0, ROUNDS), index: 0, score: 0, missed: [], answered: false };
+    show('play');
+    ask();
+  }
+
+  function ask() {
+    const q = game.questions[game.index];
+    game.answered = false;
+    $('round').textContent = `${game.index + 1}/${game.questions.length}`;
+    $('score').textContent = game.score;
+    $('tag').textContent = q.category;
+    $('question').textContent = q.text;
+    $('status').textContent = '';
+    $('next').hidden = true;
+    $('answers').replaceChildren(...shuffle([q.right, ...q.wrong]).map((text) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = btn.dataset.answer = text;
+      btn.addEventListener('click', () => answer(text));
+      return btn;
+    }));
+    $('question').focus();
+    deadline = performance.now() + SECONDS * 1000;
+    cancelAnimationFrame(frame);
+    tick();
+  }
+
+  const timeLeft = () => Math.max(0, (deadline - performance.now()) / 1000);
+  function tick() {
+    const left = timeLeft();
+    $('bar').style.transform = `scaleX(${left / SECONDS})`;
+    $('timer').classList.toggle('low', left <= 5);
+    if (left <= 0) answer(null);
+    else frame = requestAnimationFrame(tick);
+  }
+
+  // text = null όταν τελείωσε ο χρόνος
+  function answer(text) {
+    if (game.answered) return;
+    // Αν η καρτέλα ήταν στο παρασκήνιο, ο χρόνος μπορεί να έχει ήδη λήξει.
+    if (timeLeft() <= 0) text = null;
+    game.answered = true;
+    cancelAnimationFrame(frame);
+    const q = game.questions[game.index];
+    const right = text === q.right;
+    if (right) {
+      const points = 100 + Math.ceil(timeLeft()) * 5;
+      game.score += points;
+      $('score').textContent = game.score;
+      $('status').textContent = `Σωστά! +${points}`;
+    } else {
+      game.missed.push(q);
+      $('status').textContent = `${text === null ? 'Τέλος χρόνου!' : 'Λάθος.'} Σωστή απάντηση: ${q.right}`;
+    }
+    for (const btn of $('answers').children) {
+      btn.disabled = true;
+      if (btn.dataset.answer === q.right) btn.classList.add('right');
+      else if (btn.dataset.answer === text) btn.classList.add('wrong');
+    }
+    $('next').textContent = game.index + 1 < game.questions.length ? 'Επόμενη →' : 'Αποτέλεσμα →';
+    $('next').hidden = false;
+    $('next').focus();
+  }
+
+  function next() {
+    game.index++;
+    if (game.index < game.questions.length) ask(); else finish();
+  }
+
+  function finish() {
+    const total = game.questions.length, correct = total - game.missed.length;
+    const record = game.score > best;
+    if (record) { best = game.score; store.set(BEST_KEY, best); $('best').textContent = best; }
+    $('overTitle').textContent = correct === total ? '🏆 Τέλειο!' : correct >= total * 0.7 ? '🎉 Πολύ καλά!' : 'Τέλος!';
+    $('overText').textContent = `${correct}/${total} σωστές • ${game.score} πόντοι` + (record ? ' • Νέο ρεκόρ!' : '');
+    $('review').replaceChildren(...game.missed.map((q) => {
+      const li = document.createElement('li');
+      const right = document.createElement('b');
+      right.textContent = q.right;
+      li.append(`${q.text} `, right);
+      return li;
+    }));
+    show('over');
+    $('again').focus();
+  }
+
+  $('startBtn').addEventListener('click', startGame);
+  $('next').addEventListener('click', next);
+  $('again').addEventListener('click', () => { show('start'); $('startBtn').focus(); });
+  document.addEventListener('keydown', (e) => {
+    if ($('play').hidden || game.answered || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (e.key >= '1' && e.key <= '4') $('answers').children[Number(e.key) - 1].click();
+  });
+})();
+</script>
+</body>
+</html>
